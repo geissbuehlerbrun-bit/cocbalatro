@@ -397,6 +397,19 @@ export const CONFIG = deepFreeze({
     lootCountPerSecond: 6, // Live-Beute zählt mit diesem Anteil pro Sekunde nach
   },
 
+  // Bauphase-Szene (Prompt 16): Anzeige und Bedienung, keine SPEC-Zahlen
+  buildUi: {
+    warnSeconds: 15, // darunter: Timer rot, Ticken jede Sekunde
+    toastMs: 2200,
+    vibrateMs: 40,
+    trainHoldMs: 300, // ab so langem Halten wird schnell ausgebildet
+    trainPerSecond: 5,
+    layoutSlots: 3,
+    ghostAlpha: 0.6, // Gebäude am Finger
+    previewAlpha: 0.5, // Upgrade-Vorschau
+    sandbox: { gold: 5000, energy: 5000, townHall: 3, botReadyAfterMs: 3000 },
+  },
+
   // Bedienung (technische Werte, keine SPEC-Zahlen)
   input: {
     longPressMs: 500,

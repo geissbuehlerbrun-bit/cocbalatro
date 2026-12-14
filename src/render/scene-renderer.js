@@ -153,8 +153,12 @@ export class SceneRenderer {
    * @param {CanvasRenderingContext2D} ctx
    * @param {{buildings: Array<{id: number, type: string, level: number, x: number | null, y: number | null}>}} village
    * @param {{grid?: boolean, held?: {x: number, y: number, size: number, ok: boolean} | null,
-   *   team?: import('./palette.js').TeamColor, fill?: (b: any) => number}} [opts] fill: Füllstand 0..4 der Lager
-   *   held in Dorf-Koordinaten
+   *   team?: import('./palette.js').TeamColor, fill?: (b: any) => number, hide?: Set<number>,
+   *   ghosts?: Array<{type: string, level: number, x: number, y: number, alpha: number, arms?: object}>,
+   *   under?: (ctx: CanvasRenderingContext2D) => void, over?: (ctx: CanvasRenderingContext2D) => void}} [opts]
+   *   fill: Füllstand 0..4 der Lager; held und ghosts in Dorf-Koordinaten; hide = nicht zeichnen
+   *   (wird gerade verschoben); ghosts = halbtransparente Vorschau (Bauen, Verschieben, Upgrade);
+   *   under/over = eigene Zeichnungen in Welt-Koordinaten vor bzw. nach den Gebäuden
    */
   renderVillage(ctx, village, opts = {}) {
     this.withWorld(ctx, (c) => {
@@ -162,15 +166,47 @@ export class SceneRenderer {
         const h = opts.held ? { ...opts.held, x: opts.held.x + BORDER, y: opts.held.y + BORDER } : null;
         this.ground.drawBuildGrid(c, this.camera.zoom, h);
       }
+      opts.under?.(c);
       const items = villageItems(village, { team: opts.team, fill: opts.fill, t: this.time }).map((it) => {
         const max = CONFIG.buildings[it.type].category === 'trap' ? 0 : buildingStats(it.type, it.level).hp100 / 100;
         return /** @type {DrawBuilding} */ ({ ...it, hp: max, maxHp: max });
       });
       this.lastItems = items;
-      const list = items.map((item) => ({ depth: depthKey(item.x, item.y, item.size), layer: LAYER.building,
-        draw: () => this.building(c, item) }));
+      const list = items.filter((item) => !opts.hide?.has(item.id))
+        .map((item) => ({ depth: depthKey(item.x, item.y, item.size), layer: LAYER.building,
+          draw: () => this.building(c, item) }));
+      for (const g of opts.ghosts ?? []) {
+        const size = CONFIG.buildings[g.type].size;
+        /** @type {DrawBuilding} */
+        const item = { id: -1, type: g.type, level: g.level, x: g.x + BORDER, y: g.y + BORDER, size,
+          team: opts.team ?? 'blau', fill: 3, dir: 1, arms: /** @type {any} */ (g.arms ?? { n: 0, e: 0, s: 0, w: 0 }) };
+        list.push({ depth: depthKey(item.x, item.y, size) + 0.01, layer: LAYER.building, draw: () => {
+          c.save();
+          c.globalAlpha = g.alpha;
+          this.artist.draw(c, { ...item, alpha: g.alpha }, this.time);
+          c.restore();
+        } });
+      }
       for (const entry of sortByDepth(list)) entry.draw();
+      opts.over?.(c);
     });
+  }
+
+  /**
+   * Gebäude als kleines Bild (Shop-Karten), Mittelpunkt x/y in Bildschirm-Koordinaten.
+   * @param {CanvasRenderingContext2D} ctx
+   * @param {string} type @param {number} level @param {number} x @param {number} y @param {number} scale
+   * @param {import('./palette.js').TeamColor} [team]
+   */
+  buildingIcon(ctx, type, level, x, y, scale, team = 'blau') {
+    const size = CONFIG.buildings[type].size;
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.translate(Math.round(x), Math.round(y));
+    ctx.scale(scale, scale);
+    this.artist.draw(ctx, /** @type {any} */ ({ id: -1, type, level, x: -size / 2, y: -size / 2, size, team, fill: 3,
+      dir: 1, arms: { n: 0, e: 1, s: 0, w: 1 } }), this.time);
+    ctx.restore();
   }
 
   /**

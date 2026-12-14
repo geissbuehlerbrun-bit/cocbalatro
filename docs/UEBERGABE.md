@@ -23,7 +23,7 @@ Für alle, die mit Claude Code an Kobold-Raid weiterbauen. Claude liest zuerst
 - `npm run layouts` – Kobold-Layouts im Zielbereich
 - `npm run bots` – 1000 Bot-Matches, schreibt `docs/balance-report.md` (~40 s)
 - Im Browser: `python3 -m http.server` im Repo, dann `index.html` öffnen.
-  Sandbox → «Pfad-Test», «Kampf-Test» (→ «Echter Kampf ▶»), «Galerie» (mit Knopf «Effekte»).
+  Sandbox → «Pfad-Test», «Kampf-Test» (→ «Echter Kampf ▶»), «Galerie» (mit Knopf «Effekte»), «Bauphase testen».
 
 ## Was fertig ist
 
@@ -35,6 +35,7 @@ Für alle, die mit Claude Code an Kobold-Raid weiterbauen. Claude liest zuerst
 | Truppen als Pixel-Art (8 Richtungen, 4 Animationen, 5 Stufen) | `src/render/troops/` |
 | Geschosse und Effekte (nur aus `battle.events`) | `src/render/fx/` |
 | Kampf-Szene für echte Spiele (Eingaben nur über `inputSink`) | `src/ui/battle-*.js`, `src/ui/input-sink.js` |
+| Bauphase (Änderungen nur über `actionSink.apply`) | `src/ui/build-*.js`, `src/ui/panels/`, `src/ui/action-sink.js` |
 | Debug-Szenen und Galerie | `src/ui/` |
 
 ## Offen

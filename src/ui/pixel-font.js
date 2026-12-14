@@ -36,6 +36,7 @@ export function pixelFont(size) {
  *   baseline?: CanvasTextBaseline}} [o]
  */
 export function pixelText(ctx, text, x, y, o = {}) {
+  text = glyphs(text);
   const size = o.size ?? 8;
   ctx.font = pixelFont(size);
   ctx.textAlign = o.align ?? 'left';
@@ -55,5 +56,13 @@ export function pixelText(ctx, text, x, y, o = {}) {
  */
 export function pixelWidth(ctx, text, size) {
   ctx.font = pixelFont(size);
-  return ctx.measureText(text).width;
+  return ctx.measureText(glyphs(text)).width;
+}
+
+/**
+ * Zeichen, die Press Start 2P nicht kennt, durch ähnliche ersetzen.
+ * @param {string} text
+ */
+function glyphs(text) {
+  return text.replace(/→/g, '>').replace(/−/g, '-');
 }

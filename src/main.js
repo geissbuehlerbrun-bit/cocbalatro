@@ -12,6 +12,7 @@ import { attachPointerInput } from './ui/pointer.js';
 import { SceneManager } from './ui/scenes.js';
 import { TitleScene } from './ui/title-scene.js';
 import { SandboxScene } from './ui/sandbox-scene.js';
+import { BuildScene } from './ui/build-scene.js';
 import { DebugPathScene } from './ui/debug-path.js';
 import { DebugBattleScene } from './ui/debug-battle.js';
 import { GalleryScene } from './ui/gallery-scene.js';
@@ -45,6 +46,7 @@ function boot() {
   scenes.add('debug-battle', new DebugBattleScene(scenes));
   scenes.add('gallery', new GalleryScene(scenes));
   scenes.add('battle', new BattleScene(scenes));
+  scenes.add('build', new BuildScene(scenes));
   scenes.go('title');
   // Für automatische Browser-Tests (tools/, Playwright): Szenen von aussen lesbar
   /** @type {any} */ (window).koboldRaid = { scenes };
