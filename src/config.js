@@ -95,7 +95,7 @@ export const CONFIG = deepFreeze({
     modes: ['1v1', '2v2'],
     playersPerSide: { '1v1': 1, '2v2': 2 },
     tutorialOptions: ['normal', 'kurz'],
-    bloodMoonFromAnte: 4,
+    bloodMoonFromAnte: 5,
     lifeLoss: {
       normal: { loser: 1, draw: 0 },
       bloodMoon: { loser: 2, draw: 1 },
@@ -143,7 +143,7 @@ export const CONFIG = deepFreeze({
     magier: troop({ id: 'magier', name: 'Magier', slots: 4, hp: 110, dps: 42,
       attackInterval: 15, range: 3, speed: 1.6, target: 'any', cost: 100, kaserneLevel: 4,
       splashRadius: 1 }),
-    bombenballon: troop({ id: 'bombenballon', name: 'Bombenballon', slots: 4, hp: 320, dps: 50,
+    bombenballon: troop({ id: 'bombenballon', name: 'Bombenballon', slots: 4, hp: 380, dps: 50,
       attackInterval: 20, range: 0.6, speed: 1.0, target: 'defense', cost: 120, kaserneLevel: 4,
       air: true, splashRadius: 1 }),
     heiler: troop({ id: 'heiler', name: 'Heiler', slots: 5, hp: 300, dps: 0,
@@ -173,22 +173,22 @@ export const CONFIG = deepFreeze({
   // SPEC 5 – Gebäude (cost = Baukosten in Gold; attackInterval in Ticks)
   buildings: {
     // Verteidigungen. projectileTicks = Geschossflug (0 = sofort), Prompt 7.
-    kanone: building({ id: 'kanone', projectileTicks: 3, name: 'Kanone', category: 'defense', size: 3, hp: 420,
-      dps: 40, attackInterval: 8, range: 7, hitsGround: true, cost: 120, maxLevel: 5 }),
-    bogenturm: building({ id: 'bogenturm', projectileTicks: 3, name: 'Bogenturm', category: 'defense', size: 3, hp: 380,
-      dps: 22, attackInterval: 5, range: 9, hitsGround: true, hitsAir: true, cost: 130, maxLevel: 5 }),
-    moerser: building({ id: 'moerser', projectileTicks: 15, name: 'Mörser', category: 'defense', size: 3, hp: 450,
-      dps: 16, attackInterval: 30, range: 11, minRange: 4, hitsGround: true, splashRadius: 1.5,
+    kanone: building({ id: 'kanone', projectileTicks: 3, name: 'Kanone', category: 'defense', size: 3, hp: 570,
+      dps: 54, attackInterval: 8, range: 7, hitsGround: true, cost: 120, maxLevel: 5 }),
+    bogenturm: building({ id: 'bogenturm', projectileTicks: 3, name: 'Bogenturm', category: 'defense', size: 3, hp: 510,
+      dps: 30, attackInterval: 5, range: 9, hitsGround: true, hitsAir: true, cost: 130, maxLevel: 5 }),
+    moerser: building({ id: 'moerser', projectileTicks: 15, name: 'Mörser', category: 'defense', size: 3, hp: 610,
+      dps: 22, attackInterval: 30, range: 11, minRange: 4, hitsGround: true, splashRadius: 1.5,
       cost: 180, maxLevel: 5 }),
-    luftabwehr: building({ id: 'luftabwehr', projectileTicks: 4, name: 'Luftabwehr', category: 'defense', size: 3, hp: 500,
+    luftabwehr: building({ id: 'luftabwehr', projectileTicks: 4, name: 'Luftabwehr', category: 'defense', size: 3, hp: 680,
       dps: 80, attackInterval: 10, range: 10, hitsAir: true, cost: 120, maxLevel: 5 }),
     flammenwerfer: building({ id: 'flammenwerfer', projectileTicks: 0, name: 'Flammenwerfer', category: 'defense', size: 2,
-      hp: 450, dps: 35, attackInterval: 2, range: 4, hitsGround: true, coneDeg: 60, cost: 160, maxLevel: 5 }),
-    blitzturm: building({ id: 'blitzturm', projectileTicks: 0, name: 'Blitzturm', category: 'defense', size: 2, hp: 400,
-      dps: 45, attackInterval: 6, range: 6, hitsGround: true, hitsAir: true, hidden: true,
+      hp: 610, dps: 47, attackInterval: 2, range: 4, hitsGround: true, coneDeg: 60, cost: 160, maxLevel: 5 }),
+    blitzturm: building({ id: 'blitzturm', projectileTicks: 0, name: 'Blitzturm', category: 'defense', size: 2, hp: 540,
+      dps: 61, attackInterval: 6, range: 6, hitsGround: true, hitsAir: true, hidden: true,
       revealRange: 6, cost: 220, maxLevel: 5 }),
-    ballista: building({ id: 'ballista', projectileTicks: 4, name: 'Ballista', category: 'defense', size: 3, hp: 500,
-      dps: 60, attackInterval: 30, range: 12, hitsGround: true, cost: 220, maxLevel: 5 }),
+    ballista: building({ id: 'ballista', projectileTicks: 4, name: 'Ballista', category: 'defense', size: 3, hp: 680,
+      dps: 81, attackInterval: 30, range: 12, hitsGround: true, cost: 220, maxLevel: 5 }),
 
     // Mauer und Fallen (zählen nicht für %). maxLevel der Fallen: SPEC nennt
     // kein eigenes Maximum, vorläufig 5 wie Verteidigungen.
@@ -209,13 +209,13 @@ export const CONFIG = deepFreeze({
     kaserne: building({ id: 'kaserne', name: 'Kaserne', category: 'main', size: 3, hp: 500,
       cost: 0, maxLevel: 6 }),
     armeelager: building({ id: 'armeelager', name: 'Armeelager', category: 'main', size: 4, hp: 600,
-      capacity: 20, capacityPerLevel: 10, cost: 0, maxLevel: 6 }),
+      capacity: 20, capacityPerLevel: 8, cost: 0, maxLevel: 6 }),
     labor: building({ id: 'labor', name: 'Labor', category: 'main', size: 3, hp: 500,
       cost: 250, maxLevel: 5 }),
 
     // Wirtschaft. maxLevel: SPEC nennt kein eigenes Maximum, vorläufig 5.
     goldmine: building({ id: 'goldmine', name: 'Goldmine', category: 'economy', size: 2, hp: 350,
-      producesGold: 80, producesGoldPerLevel: 40, cost: 250, maxLevel: 5 }),
+      producesGold: 55, producesGoldPerLevel: 28, cost: 250, maxLevel: 5 }),
     energiegenerator: building({ id: 'energiegenerator', name: 'Energiegenerator', category: 'economy',
       size: 2, hp: 350, producesEnergy: 60, producesEnergyPerLevel: 30, cost: 250, maxLevel: 5 }),
     goldlager: building({ id: 'goldlager', name: 'Goldlager', category: 'economy', size: 3, hp: 500, lootResource: 'gold',
@@ -248,7 +248,7 @@ export const CONFIG = deepFreeze({
     excludedFromGeneralRule: ['rathaus', 'kaserne', 'armeelager', 'labor'],
     special: {
       // Kosten für Zielstufe 2, 3, … der Reihe nach
-      rathaus: { costsGold: [500, 900, 1400, 2000], payWith: ['gold'] },
+      rathaus: { costsGold: [400, 720, 1120, 1600], payWith: ['gold'] },
       kaserne: { costs: [150, 300, 500, 800, 1100], hpBonusPctPerLevel: 20 },
       armeelager: { costs: [150, 300, 500, 800, 1100], hpBonusPctPerLevel: 20 },
       labor: { costs: [300, 500, 800, 1100], hpBonusPctPerLevel: 20 },
@@ -321,6 +321,9 @@ export const CONFIG = deepFreeze({
     layoutsPerType: 4,
     maxBuildingLevel: 5, // Gebäudestufe = Ante-Nr., höchstens 5
     levelBonusPct: KOBOLD_LEVEL_BONUS_PCT,
+    // Balance (Prompt 14): Spieler-Verteidigungen wurden um 35 % stärker;
+    // Kobold-Verteidigungen behalten ihre alte Stärke (HP und Schaden × 74 %).
+    defensePowerPct: 74,
     // Ränder ohne Gebäude im 26×26-Raster (für die rote Zone)
     minBorder: 3,
     loot: { townHallPct: 20, storagesPct: 80 },

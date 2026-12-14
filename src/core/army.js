@@ -43,7 +43,7 @@ export function slotsUsed(army) {
 }
 
 /**
- * Plätze aus allen Armeelagern (20, +10 pro Stufe).
+ * Plätze aus allen Armeelagern (laut CONFIG: Grundwert + capacityPerLevel pro Stufe).
  * @param {Village} village
  * @returns {number}
  */

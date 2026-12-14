@@ -20,6 +20,7 @@ import { levelMul, toHp100 } from './fixed.js';
  * @property {number} id
  * @property {string} type
  * @property {number} level
+ * @property {number} powerPct  Schaden in % (Kobold-Verteidigung kleiner als 100)
  * @property {string} category
  * @property {number} x  Feld-Koordinate (mit Rand), linke obere Ecke
  * @property {number} y
@@ -57,7 +58,7 @@ import { levelMul, toHp100 } from './fixed.js';
  * Baut einen Kampf-Zustand aus Gebäuden in Dorf-Koordinaten.
  * Optional pro Gebäude hp (z. B. Kobold-Goldlager 400 statt 500); sie wird
  * wie bei Kobold-Gebäuden um levelBonusPct pro Stufe erhöht.
- * @param {Array<{id: number, type: string, level?: number, x: number | null, y: number | null, hp?: number}>} buildings
+ * @param {Array<{id: number, type: string, level?: number, x: number | null, y: number | null, hp?: number, powerPct?: number}>} buildings
  * @param {{seed?: number, firstTroopId?: number}} [options]
  * @returns {Battle}
  */
@@ -76,6 +77,7 @@ export function createBattleState(buildings, options = {}) {
       id: b.id,
       type: b.type,
       level,
+      powerPct: b.powerPct ?? 100,
       category: def.category,
       x: /** @type {number} */ (b.x) + BORDER,
       y: /** @type {number} */ (b.y) + BORDER,

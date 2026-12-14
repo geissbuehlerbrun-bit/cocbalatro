@@ -103,11 +103,11 @@ test('Rathaus-Upgrade mit Energie wird abgelehnt', () => {
   const v = richVillage();
   const hall = v.buildings.find((b) => b.type === 'rathaus');
   const q = expectOk(upgradeCost(v, hall.id), 'Rathaus-Kosten');
-  assertEqual(q.amount, 500, 'Rathaus St. 2');
+  assertEqual(q.amount, 400, 'Rathaus St. 2');
   assertEqual(q.allowedCurrencies.join(), 'gold', 'nur Gold');
-  expectFail(upgrade(v, hall.id, 0, 500), 'nur Energie');
-  expectFail(upgrade(v, hall.id, 400, 100), 'gemischt');
-  const r = expectOk(upgrade(v, hall.id, 500, 0), 'mit Gold');
+  expectFail(upgrade(v, hall.id, 0, 400), 'nur Energie');
+  expectFail(upgrade(v, hall.id, 300, 100), 'gemischt');
+  const r = expectOk(upgrade(v, hall.id, 400, 0), 'mit Gold');
   assertEqual(r.village.townHallLevel, 2, 'townHallLevel');
 });
 
@@ -177,9 +177,9 @@ test('Forschung braucht Labor und Energie', () => {
 test('Gebäudewerte mit Stufen (buildingStats)', () => {
   const k1 = buildingStats('kanone', 1);
   const k5 = buildingStats('kanone', 5);
-  assertEqual(k1.hp100, 42000, 'Kanone HP St. 1');
-  assertEqual(k5.hp100, 75600, 'Kanone HP St. 5');
-  assertEqual(k1.dmgPerHit100, 3200, 'Kanone Schaden St. 1');
+  assertEqual(k1.hp100, 57000, 'Kanone HP St. 1');
+  assertEqual(k5.hp100, 102600, 'Kanone HP St. 5');
+  assertEqual(k1.dmgPerHit100, 4320, 'Kanone Schaden St. 1');
   assertEqual(k1.rangeFP, 7000, 'Reichweite');
   assertEqual(buildingStats('mauer', 3).hp100, 43000, 'Mauer St. 3');
   assertEqual(buildingStats('rathaus', 2).hp100, 190000, 'Rathaus St. 2');

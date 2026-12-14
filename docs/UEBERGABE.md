@@ -1,0 +1,46 @@
+# Übergabe: So geht es weiter
+
+Stand: 2026-12-14 · Prompts 1–14 erledigt · Arbeitszweig `claude/magical-brown-1twinr`
+
+## Für wen
+
+Für alle, die mit Claude Code an Kobold-Raid weiterbauen. Claude liest zuerst
+`CLAUDE.md` (Regeln) und `docs/SPEC.md` (einzige Wahrheit für Regeln und Zahlen).
+
+## Loslegen in Claude Code (Web)
+
+1. Zugriff auf das GitHub-Repo `cocbalatro` haben (als Mitarbeiter eingeladen).
+2. Auf claude.ai/code eine neue Sitzung mit diesem Repo starten.
+3. Erster Satz im Prompt: «Arbeite auf dem Zweig `claude/magical-brown-1twinr`,
+   lies CLAUDE.md, docs/SPEC.md und docs/UEBERGABE.md.»
+4. Pro Prompt ein klarer Schritt; Claude soll am Ende testen, committen,
+   pushen und 3–6 Testpunkte nennen.
+
+## Prüfen
+
+- `npm test` – alle Tests (muss «Alle 12 Testdateien bestanden.» melden)
+- `npm run check` – Konfiguration
+- `npm run layouts` – Kobold-Layouts im Zielbereich
+- `npm run bots` – 1000 Bot-Matches, schreibt `docs/balance-report.md` (~40 s)
+- Im Browser: `python3 -m http.server` im Repo, dann `index.html` öffnen.
+  Sandbox → «Pfad-Test», «Kampf-Test», «Galerie» (mit Knopf «Effekte»).
+
+## Was fertig ist
+
+| Bereich | Dateien |
+|---|---|
+| Deterministische Logik (Dorf, Armee, Kampf, Fallen, Match, Wirtschaft, Kobolde, Bot-KI) | `src/core/` |
+| Iso-Ansicht, Kamera, Boden | `src/render/` |
+| Gebäude als Pixel-Art | `src/render/buildings/` |
+| Truppen als Pixel-Art (8 Richtungen, 4 Animationen, 5 Stufen) | `src/render/troops/` |
+| Geschosse und Effekte (nur aus `battle.events`) | `src/render/fx/` |
+| Debug-Szenen und Galerie | `src/ui/` |
+
+## Offen
+
+- **Balance** (`docs/balance-report.md`, 25/36 Zielwerte): turtle gewinnt zu oft
+  (84 %), masse und luft zu selten; 3-Sterne-Quote im PvP 40 % (Ziel < 15 %);
+  Heiler, Greif und Steingolem werden von den Bots nie gebaut, weil Matches vor
+  Kaserne 5–6 enden.
+- **Noch nicht gebaut**: echtes Hauptmenü und Dorf-Ansicht zum Bauen,
+  Multiplayer über Firebase (`src/net/`), Sound (`src/audio/`).

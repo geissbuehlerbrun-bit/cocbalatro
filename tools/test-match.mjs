@@ -78,19 +78,21 @@ test('Neues Match: Startdorf, Startarmee, Ante 1, Raid Kobold-Lager mit 45 s', (
   assertEqual(JSON.stringify(rollKoboldLayouts(42, 1)), JSON.stringify(m.koboldLayouts), 'Layout aus Seed');
 });
 
-test('Dummies mit je 0 Sternen: ab Ante 4 je 1 Leben weg, Ende in Ante 6 unentschieden', () => {
+test('Dummies mit je 0 Sternen: ab Ante 5 (Blutmond) je 1 Leben weg, Ende in Ante 7 unentschieden', () => {
+  const B = CONFIG.match.bloodMoonFromAnte;
+  assertEqual(B, 5, 'Blutmond ab Ante');
   let m = newMatch();
-  for (let ante = 1; ante <= 6 && m.phase !== 'finished'; ante++) {
+  for (let ante = 1; ante <= 7 && m.phase !== 'finished'; ante++) {
     m = playAnte(m, [ZERO, ZERO]);
-    const expected = ante < 4 ? 3 : 3 - (ante - 3);
+    const expected = ante < B ? 3 : 3 - (ante - B + 1);
     assertEqual(m.sides[0].lives, expected, `Leben A nach Ante ${ante}`);
     assertEqual(m.sides[1].lives, expected, `Leben B nach Ante ${ante}`);
   }
   assertEqual(m.phase, 'finished', 'Phase');
-  assertEqual(m.ante, 6, 'Ende in Ante');
+  assertEqual(m.ante, 7, 'Ende in Ante');
   assertEqual(m.winner, 'draw', 'Sieger');
-  assertEqual(m.sides[0].history.length, 6, 'Statistik-Einträge');
-  assertEqual(m.sides[0].history[3].outcome, 'draw', 'Ante 4 unentschieden');
+  assertEqual(m.sides[0].history.length, 7, 'Statistik-Einträge');
+  assertEqual(m.sides[0].history[4].outcome, 'draw', 'Ante 5 unentschieden');
 });
 
 test('Seite A gewinnt jedes PvP → B nach 3 Antes bei 0 Leben, A gewinnt', () => {
@@ -104,17 +106,19 @@ test('Seite A gewinnt jedes PvP → B nach 3 Antes bei 0 Leben, A gewinnt', () =
   assertEqual(m.sides[0].pvpPercentTotal, 165, 'Prozent-Summe A');
 });
 
-test('A, B, B, A (Blutmond) → A 1 Leben, B 0 Leben, A gewinnt', () => {
+test('A, B, B, gleich, A (Blutmond) → A 1 Leben, B 0 Leben, A gewinnt', () => {
   let m = newMatch();
   m = playAnte(m, [WIN, ZERO]);
   m = playAnte(m, [ZERO, WIN]);
   m = playAnte(m, [ZERO, WIN]);
   assertEqual(m.sides[0].lives, 1, 'Leben A nach Ante 3');
   assertEqual(m.sides[1].lives, 2, 'Leben B nach Ante 3');
+  m = playAnte(m, [ZERO, ZERO]);
+  assertEqual(m.sides[0].lives + m.sides[1].lives, 3, 'Unentschieden vor dem Blutmond kostet nichts');
   m = playAnte(m, [WIN, ZERO]);
   assertEqual(m.sides[0].lives, 1, 'Leben A');
   assertEqual(m.sides[1].lives, 0, 'Leben B');
-  assertEqual(m.sides[1].history[3].livesLost, 2, 'Blutmond kostet 2');
+  assertEqual(m.sides[1].history[4].livesLost, 2, 'Blutmond kostet 2');
   assertEqual(m.winner, 0, 'Sieger');
 });
 
@@ -127,10 +131,10 @@ test('Gleichstand-Regeln: Sterne → Prozent → weniger Ticks → unentschieden
 
 test('Beide gleichzeitig auf 0: mehr PvP-Sterne, dann mehr Prozent, sonst unentschieden', () => {
   const S = (/** @type {number} */ stars, /** @type {number} */ percent) => ({ stars, percent, ticksUsed: 900 });
-  // 2 Leben: A gewinnt Ante 1 (B → 1), B gewinnt Ante 2 (A → 1), Ante 3 + 4
-  // unentschieden; der Blutmond in Ante 4 kostet beide 1 → beide 0.
+  // 2 Leben: A gewinnt Ante 1 (B → 1), B gewinnt Ante 2 (A → 1), Ante 3–5
+  // unentschieden; der Blutmond in Ante 5 kostet beide 1 → beide 0.
   let m = newMatch({ lives: 2 });
-  for (const pvp of [[S(2, 60), S(0, 10)], [S(0, 10), S(1, 50)], [S(0, 0), S(0, 0)], [S(1, 50), S(1, 50)]]) {
+  for (const pvp of [[S(2, 60), S(0, 10)], [S(0, 10), S(1, 50)], [S(0, 0), S(0, 0)], [S(0, 0), S(0, 0)], [S(1, 50), S(1, 50)]]) {
     m = playAnte(m, /** @type {any} */ (pvp));
   }
   assertEqual(m.sides[0].lives + m.sides[1].lives, 0, 'beide auf 0');
@@ -139,13 +143,13 @@ test('Beide gleichzeitig auf 0: mehr PvP-Sterne, dann mehr Prozent, sonst unents
   assertEqual(m.winner, 0, 'mehr Sterne gewinnt');
   // Gleich viele Sterne, B mehr Prozent
   let n = newMatch({ lives: 2 });
-  for (const pvp of [[S(1, 60), S(0, 10)], [S(0, 10), S(1, 90)], [S(0, 0), S(0, 0)], [S(1, 50), S(1, 50)]]) {
+  for (const pvp of [[S(1, 60), S(0, 10)], [S(0, 10), S(1, 90)], [S(0, 0), S(0, 0)], [S(0, 0), S(0, 0)], [S(1, 50), S(1, 50)]]) {
     n = playAnte(n, /** @type {any} */ (pvp));
   }
   assertEqual(n.winner, 1, 'mehr Prozent gewinnt');
   // Alles gleich → unentschieden
   let d = newMatch({ lives: 1 });
-  for (let i = 0; i < 4; i++) d = playAnte(d, [S(1, 50), S(1, 50)]);
+  for (let i = 0; i < 5; i++) d = playAnte(d, [S(1, 50), S(1, 50)]);
   assertEqual(d.winner, 'draw', 'unentschieden');
 });
 
@@ -209,7 +213,7 @@ test('Wirtschaft: Kobold-Beute pro Ante, Minen, Generatoren, applyIncome', () =>
   v = /** @type {any} */ (placeNew(v, 'energiegenerator', 3, 0)).village;
   v = { ...v, buildings: v.buildings.map((b) => (b.type === 'goldmine' ? { ...b, level: 2 } : b)) };
   const inc = incomeAfterRaid(v);
-  assertEqual(inc.gold, 100 + 120, 'Gold mit Mine Stufe 2');
+  assertEqual(inc.gold, 100 + 83, 'Gold mit Mine Stufe 2');
   assertEqual(inc.energy, 75 + 60, 'Energie mit Generator');
   const a = applyIncome(createStartVillage(), 800, 700);
   assertEqual(a.village.gold, 1000, 'Gold-Grenze');

@@ -46,7 +46,7 @@ function eventsOf(battle, t) {
   return battle.events.filter((e) => e.t === t);
 }
 
-test('Kanone St. 1 tötet einen Krieger (120 HP) in 4 Schüssen (32 pro Schuss)', () => {
+test('Kanone St. 1 tötet einen Krieger (120 HP) in 3 Schüssen (43.2 pro Schuss)', () => {
   // Kanone Dorf (10,10) = Feld 12..14, Mitte (13.5, 13.5)
   const battle = createBattleState([{ id: 1, type: 'kanone', x: 10, y: 10 }]);
   const k = spawnTroop(battle, 'krieger', 1, ...at(8, 13), { immediate: true });
@@ -54,9 +54,9 @@ test('Kanone St. 1 tötet einen Krieger (120 HP) in 4 Schüssen (32 pro Schuss)'
   assertEqual(k.state, 'removed', 'Krieger lebt noch');
   const shots = eventsOf(battle, 'shoot').filter((e) => e.from === 1);
   const hits = eventsOf(battle, 'hit').filter((e) => e.kind === 'troop' && e.to === k.id);
-  assertEqual(shots.length, 4, 'Schüsse');
-  assertEqual(hits.length, 4, 'Treffer');
-  assert(hits.slice(0, 3).every((e) => e.dmg === 3200), 'Schaden pro Schuss 32');
+  assertEqual(shots.length, 3, 'Schüsse');
+  assertEqual(hits.length, 3, 'Treffer');
+  assert(hits.slice(0, 2).every((e) => e.dmg === 4320), 'Schaden pro Schuss 43.2');
   assertEqual(shots[0].tick, 0, 'erster Schuss sofort');
   assertEqual(hits[0].tick - shots[0].tick, 3, 'Flugzeit 3 Ticks');
   assertEqual(shots[1].tick - shots[0].tick, 8, 'Abstand 8 Ticks');

@@ -161,15 +161,15 @@ test('moveToward erreicht das Ziel exakt und überschiesst nie', () => {
   }
 });
 
-test('levelMul: Kanone 420 HP, Stufe 1..5 → 420, 504, 588, 672, 756', () => {
+test('levelMul: Kanone 570 HP, Stufe 1..5 → 570, 684, 798, 912, 1026', () => {
   const hp = CONFIG.buildings.kanone.hp;
   const got = [1, 2, 3, 4, 5].map((l) => levelMul(hp, l, CONFIG.upgrades.bonusPctPerLevel));
-  assert(got.join() === '420,504,588,672,756', `erhalten ${got.join()}`);
+  assert(got.join() === '570,684,798,912,1026', `erhalten ${got.join()}`);
 });
 
-test('damagePerHit: Kanone 40 dps, alle 8 Ticks → 3200 hp100', () => {
+test('damagePerHit: Kanone 54 dps, alle 8 Ticks → 4320 hp100', () => {
   const k = CONFIG.buildings.kanone;
-  assert(damagePerHit(k.dps, k.attackInterval) === 3200, `${damagePerHit(k.dps, k.attackInterval)}`);
+  assert(damagePerHit(k.dps, k.attackInterval) === 4320, `${damagePerHit(k.dps, k.attackInterval)}`);
 });
 
 test('angleBucket und inCone (Flammenwerfer 60°)', () => {

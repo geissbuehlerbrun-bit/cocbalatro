@@ -4,7 +4,7 @@
  * Alle Werte über buildingStats(type, level); nur Ganzzahlen.
  */
 import { CONFIG } from '../config.js';
-import { FP, angleBucket, coneCos1000, dist2, inCone } from './fixed.js';
+import { FP, angleBucket, coneCos1000, dist2, inCone, roundDiv } from './fixed.js';
 import { buildingStats } from './village-stats.js';
 import { emit } from './battle-state.js';
 import { isTargetableBy, takeDamage } from './troops.js';
@@ -21,10 +21,12 @@ const statsCache = new Map();
  * @returns {import('./village-stats.js').BuildingStats}
  */
 export function defenseStats(b) {
-  const key = `${b.type}|${b.level}`;
+  const pct = b.powerPct ?? 100;
+  const key = `${b.type}|${b.level}|${pct}`;
   let stats = statsCache.get(key);
   if (!stats) {
     stats = buildingStats(b.type, b.level);
+    if (pct !== 100) stats = { ...stats, dmgPerHit100: roundDiv(stats.dmgPerHit100 * pct, 100) };
     statsCache.set(key, stats);
   }
   return stats;

@@ -11,6 +11,7 @@
 import { CONFIG } from '../config.js';
 import { KOBOLD_LAYOUTS } from '../../data/kobold-layouts.js';
 import { lootForKobold, splitKoboldLoot } from './economy.js';
+import { roundDiv } from './fixed.js';
 import { Rng } from './rng.js';
 import { VILLAGE_VERSION } from './village-base.js';
 
@@ -119,9 +120,13 @@ export function buildKoboldVillage(art, layoutId, ante) {
   const entries = [...layout.buildings, ...slotsForAnte(art, layout, ante)];
   const buildings = entries.map((b, i) => {
     const def = CONFIG.buildings[b.type];
-    /** @type {import('./village-base.js').Building & {hp?: number}} */
+    /** @type {import('./village-base.js').Building & {hp?: number, powerPct?: number}} */
     const building = { id: i + 1, type: b.type, level: Math.min(level, def.maxLevel), x: b.x, y: b.y };
     if (def.townHall) building.hp = cfg.townHallHp;
+    if (def.category === 'defense') {
+      building.powerPct = CONFIG.kobold.defensePowerPct;
+      building.hp = roundDiv(def.hp * building.powerPct, 100);
+    }
     return building;
   });
   return {

@@ -28,7 +28,7 @@ bei 100 %, Aufgeben, oder wenn keine Truppen mehr auf dem Feld und im Vorrat
 sind. Dorf, Armee, Forschung und Ressourcen bleiben zwischen Antes erhalten.
 
 Leben: Verlierer eines PvP verliert 1 Leben. Unentschieden: niemand verliert.
-Blutmond ab Ante 4: Verlierer verliert 2 Leben, Unentschieden kostet beide 1
+Blutmond ab Ante 5: Verlierer verliert 2 Leben, Unentschieden kostet beide 1
 Leben. Fallen beide gleichzeitig auf 0: Sieger ist, wer im ganzen Match mehr
 PvP-Sterne hat, dann mehr PvP-Prozent (Summe), sonst Unentschieden.
 
@@ -47,7 +47,7 @@ Nur Gold und Energie.
 | Kobold-Lager Ante 1, volle Beute | 400 | 250 |
 | Kobold-Festung Ante 1, volle Beute | 700 | 400 |
 | Grundeinkommen nach jedem Raid | 100 | 75 |
-| Goldmine pro Raid | 80, +40 je weitere Stufe | – |
+| Goldmine pro Raid | 55, +28 je weitere Stufe | – |
 | Energiegenerator pro Raid | – | 60, +30 je weitere Stufe |
 | Trotz-Bonus für PvP-Verlierer | 150 × Ante-Nr. | 100 × Ante-Nr. |
 
@@ -75,7 +75,7 @@ werden (keine Rückerstattung).
 | Schildträger | 5 | 800 | 22 | 1.5 s | 0.6 | 1.2 | nur Verteidigungen | 100 | 3 |
 | Katapult | 3 | 120 | 30, Fläche r 1 | 2.5 s | 8 | 0.8 | nächstes Gebäude, schiesst über Mauern | 90 | 3 |
 | Magier | 4 | 110 | 42, Fläche r 1 | 1.5 s | 3 | 1.6 | nächstes Gebäude | 100 | 4 |
-| Bombenballon (Luft) | 4 | 320 | 50, Fläche r 1 | 2.0 s | 0.6 | 1.0 | nur Verteidigungen | 120 | 4 |
+| Bombenballon (Luft) | 4 | 380 | 50, Fläche r 1 | 2.0 s | 0.6 | 1.0 | nur Verteidigungen | 120 | 4 |
 | Heiler (Luft) | 5 | 300 | heilt 30/s in r 2 | 0.5 s | 4 | 1.5 | folgt nächster Bodentruppe | 110 | 5 |
 | Greif (Luft) | 6 | 500 | 45 | 1.0 s | 1.0 | 2.0 | nächstes Gebäude | 150 | 5 |
 | Steingolem | 12 | 2400 | 25 | 2.0 s | 0.6 | 0.8 | nur Verteidigungen | 220 | 6 |
@@ -101,13 +101,13 @@ Verteidigungen (max. Stufe 5):
 
 | Gebäude | Grösse | HP | Schaden/s | Schuss alle | Reichweite | Trifft | Gold |
 |---|---|---|---|---|---|---|---|
-| Kanone | 3×3 | 420 | 40 | 0.8 s | 7 | Boden | 120 |
-| Bogenturm | 3×3 | 380 | 22 | 0.5 s | 9 | Boden + Luft | 130 |
-| Mörser | 3×3 | 450 | 16, Fläche r 1.5 | 3.0 s | 4 bis 11 | Boden | 180 |
-| Luftabwehr | 3×3 | 500 | 80 | 1.0 s | 10 | nur Luft | 120 |
-| Flammenwerfer | 2×2 | 450 | 35, Kegel 60° | 0.2 s | 4 | Boden | 160 |
-| Blitzturm | 2×2 | 400 | 45 | 0.6 s | 6 | Boden + Luft | 220 |
-| Ballista | 3×3 | 500 | 60 | 3.0 s | 12 | Boden | 220 |
+| Kanone | 3×3 | 570 | 54 | 0.8 s | 7 | Boden | 120 |
+| Bogenturm | 3×3 | 510 | 30 | 0.5 s | 9 | Boden + Luft | 130 |
+| Mörser | 3×3 | 610 | 22, Fläche r 1.5 | 3.0 s | 4 bis 11 | Boden | 180 |
+| Luftabwehr | 3×3 | 680 | 80 | 1.0 s | 10 | nur Luft | 120 |
+| Flammenwerfer | 2×2 | 610 | 47, Kegel 60° | 0.2 s | 4 | Boden | 160 |
+| Blitzturm | 2×2 | 540 | 61 | 0.6 s | 6 | Boden + Luft | 220 |
+| Ballista | 3×3 | 680 | 81 | 3.0 s | 12 | Boden | 220 |
 
 Blitzturm ist unsichtbar und nicht angreifbar, bis eine Truppe näher als 6
 Felder ist; danach dauerhaft sichtbar.
@@ -128,11 +128,11 @@ Haupt- und Wirtschaftsgebäude:
 
 | Gebäude | Grösse | HP | Wirkung | Gold |
 |---|---|---|---|---|
-| Rathaus | 4×4 | 1500 (+400/Stufe) | bestimmt Limits, max. St. 5 | St. 2: 500, 3: 900, 4: 1400, 5: 2000 (nur Gold) |
+| Rathaus | 4×4 | 1500 (+400/Stufe) | bestimmt Limits, max. St. 5 | St. 2: 400, 3: 720, 4: 1120, 5: 1600 (nur Gold) |
 | Kaserne | 3×3 | 500 | schaltet Truppen frei, max. St. 6 | Upgrade: 150 / 300 / 500 / 800 / 1100 |
-| Armeelager | 4×4 | 600 | 20 Plätze, +10 pro Stufe, max. St. 6 | Upgrade: 150 / 300 / 500 / 800 / 1100 |
+| Armeelager | 4×4 | 600 | 20 Plätze, +8 pro Stufe, max. St. 6 | Upgrade: 150 / 300 / 500 / 800 / 1100 |
 | Labor | 3×3 | 500 | Forschung bis Labor-Stufe, max. St. 5 | Bau 250; Upgrade 300 / 500 / 800 / 1100 |
-| Goldmine | 2×2 | 350 | +80 Gold pro Raid | 250 |
+| Goldmine | 2×2 | 350 | +55 Gold pro Raid | 250 |
 | Energiegenerator | 2×2 | 350 | +60 Energie pro Raid | 250 |
 | Goldlager | 3×3 | 500 | +1000 Lagergrenze Gold | 150 |
 | Energiespeicher | 3×3 | 500 | +800 Lagergrenze Energie | 150 |
@@ -196,6 +196,8 @@ Luftabwehr, 2 Bomben, 20 Mauern als geschlossener Ring um Rathaus und Lager,
 Neu in der Festung: Ante 2 Flammenwerfer, Federfalle · Ante 3 Blitzturm,
 Luftmine, 2. Mörser · Ante 4 Ballista · Ante 5+ 2. Blitzturm. Kobold-Lager
 bekommt ab Ante 2 je 1 Verteidigung mehr (abwechselnd Bogenturm, Kanone).
+
+Kobold-Verteidigungen haben 74 % der HP und des Schadens der Spieler-Verteidigungen.
 
 Kobold-Gebäude: Goldlager 400 HP, Energiespeicher 400 HP, Hütte 200 HP, +20 %
 pro Stufe.
