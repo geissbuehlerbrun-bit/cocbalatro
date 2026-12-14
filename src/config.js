@@ -64,6 +64,17 @@ export const CONFIG = deepFreeze({
     designHeight: 360, // logische Höhe in Spielkoordinaten
     maxPixelRatio: 2,
     maxFrameMs: 250, // längere Pausen werden gekappt (keine Tick-Lawine)
+    // Isometrische Ansicht (Prompt 12): Kachel 2:1 in Spieleinheiten bei Zoom 1
+    iso: { tileWidth: 32, tileHeight: 16 },
+    camera: {
+      zoomMin: 0.6,
+      zoomMax: 2.5,
+      frictionPerFrame: 0.9, // Trägheit: Geschwindigkeit × Faktor pro 16 ms
+      wheelZoomStep: 0.0015, // Mausrad: Zoom × e^(−deltaY × Schritt)
+      centerMs: 300, // Doppeltipp: Fahrt zur Dorfmitte
+    },
+    spriteZoomStages: [1, 1.5, 2], // Sprite-Cache: feste Auflösungsstufen
+    groundDecorTiles: 5, // Wald/Felsen-Ring um das Feld (nur Deko)
   },
 
   // SPEC 2 – Ablauf einer Ante (Sekunden)

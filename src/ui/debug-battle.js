@@ -1,5 +1,7 @@
 /**
- * Debug-Szene «Kampf-Test»: Schlachtfeld von oben als Kästchen.
+ * Debug-Szene «Kampf-Test»: Schlachtfeld in der Iso-Ansicht (src/render/),
+ * mit einem Finger verschieben, mit zwei Fingern (oder Mausrad) zoomen,
+ * Doppeltipp zentriert.
  * Oben Timer, Prozent, Sterne; unten eine Leiste mit Truppentypen.
  * Tippen auf ein Feld setzt die gewählte Truppe ab (rote Zone halbtransparent).
  * «Replay» spielt denselben Kampf aus den Eingaben nach und vergleicht die
@@ -10,14 +12,16 @@
 import { Button } from './button.js';
 import { THEME } from '../render/theme.js';
 import { CONFIG } from '../config.js';
-import { FP } from '../core/fixed.js';
-import { FIELD_SIZE, cellIndex } from '../core/grid.js';
+import { FIELD_SIZE } from '../core/grid.js';
 import { createBattle, loadInputs, queueDeploy, step, surrender } from '../core/battle.js';
 import { createStartVillage } from '../core/village.js';
 import { createStartArmy } from '../core/army.js';
 import { buildKoboldVillage, koboldLoot } from '../core/kobold.js';
 import { queueSimpleAttack } from '../core/kobold-bot.js';
 import { KOBOLD_LAYOUTS } from '../../data/kobold-layouts.js';
+import { SceneRenderer } from '../render/scene-renderer.js';
+import { screenToWorld } from '../render/iso.js';
+import { TROOP_COLORS } from '../render/placeholders.js';
 
 const PLAYER_ID = 1;
 /** Auswahl «Dorf»: Testdorf (PvP) oder Kobold-Art. */
@@ -26,16 +30,8 @@ const VILLAGE_LABELS = Object.freeze({ test: 'Test-Dorf', lager: 'Kobold-Lager',
 const MAX_DEBUG_ANTE = 8;
 const TOP = 26;
 const BAR = 46;
-const COLORS = Object.freeze({
-  ground: '#3d4a2c', border: '#2b2a22', noDeploy: 'rgba(210, 50, 40, 0.28)',
-  building: '#8f8a80', defense: '#c0443a', wall: '#7a5532', trap: '#d9c45a',
-  hpBack: '#222', hpFront: '#6fd35f', shot: 'rgba(255, 230, 120, 0.8)',
-});
-const TROOP_COLORS = Object.freeze({
-  krieger: '#f2d16b', bogenschuetze: '#f29bd0', pluenderer: '#f5a25d', sprengmeister: '#ff6a3d',
-  schildtraeger: '#9ad0ff', katapult: '#c9a27e', magier: '#b38cff', bombenballon: '#ff9f9f',
-  heiler: '#ffffff', greif: '#7fe3d0', steingolem: '#9b9b9b', miniGolem: '#bdbdbd',
-});
+/** Breite der Knopf-Spalte rechts. */
+const PANEL_W = 150;
 
 /** Testdorf: Startdorf plus Verteidigung, Mauern und Fallen. */
 function testVillage() {
@@ -80,6 +76,9 @@ export class DebugBattleScene {
     ];
     this.types = Object.keys(TEST_ARMY.troops);
     this.selected = 0;
+    this.renderer = new SceneRenderer(7);
+    this.cameraReady = false;
+    this.renderer.camera.onTap = (px, py) => this.deployAt(px, py);
     this.start();
   }
 
@@ -149,36 +148,52 @@ export class DebugBattleScene {
     }
   }
 
-  /** @returns {{ox: number, oy: number, cell: number}} */
-  layout() {
-    const { height } = this.scenes.view;
-    const cell = Math.floor((height - TOP - BAR - 4) / FIELD_SIZE);
-    return { ox: 8, oy: TOP + 2, cell };
+  /** Bildbereich der Iso-Ansicht (zwischen Kopfzeile, Truppenleiste und Knöpfen). */
+  updateViewport() {
+    const { width, height } = this.scenes.view;
+    this.renderer.camera.setViewport(0, TOP, width - PANEL_W - 12, height - TOP - BAR);
+    if (!this.cameraReady) {
+      this.renderer.camera.reset();
+      this.cameraReady = true;
+    }
+  }
+
+  /**
+   * Tipp in die Ansicht: Feld über screenToWorld bestimmen, Truppe absetzen.
+   * @param {number} px @param {number} py Spielkoordinaten
+   */
+  deployAt(px, py) {
+    if (this.live) return;
+    const f = screenToWorld(px, py, this.renderer.camera);
+    const cx = Math.floor(f.x);
+    const cy = Math.floor(f.y);
+    if (cx < 0 || cy < 0 || cx >= FIELD_SIZE || cy >= FIELD_SIZE) return;
+    const r = queueDeploy(this.battle, {
+      playerId: PLAYER_ID, type: this.types[this.selected], cellX: cx, cellY: cy, tick: this.battle.tick,
+    });
+    this.message = r.ok ? `${CONFIG.troops[this.types[this.selected]].name} kommt auf Feld ${cx}/${cy} …` : r.reason;
+  }
+
+  /** @param {{x: number, y: number, deltaY: number}} e */
+  onWheel(e) {
+    if (this.renderer.camera.contains(e.x, e.y)) this.renderer.camera.onWheel(e);
   }
 
   /** @param {import('./pointer.js').GamePointerEvent} e */
   onPointer(e) {
     for (const b of [...this.buttons, ...this.choiceButtons]) if (b.handle(e)) return;
+    if (this.renderer.camera.handle(e)) return;
     if (e.type !== 'up') return;
     const { height } = this.scenes.view;
     if (e.y > height - BAR) {
       const index = Math.floor((e.x - 8) / this.slotWidth());
       if (index >= 0 && index < this.types.length) this.selected = index;
-      return;
     }
-    const { ox, oy, cell } = this.layout();
-    const cx = Math.floor((e.x - ox) / cell);
-    const cy = Math.floor((e.y - oy) / cell);
-    if (cx < 0 || cy < 0 || cx >= FIELD_SIZE || cy >= FIELD_SIZE || this.live) return;
-    const r = queueDeploy(this.battle, {
-      playerId: PLAYER_ID, type: this.types[this.selected], cellX: cx, cellY: cy, tick: this.battle.tick,
-    });
-    this.message = r.ok ? `${CONFIG.troops[this.types[this.selected]].name} kommt …` : r.reason;
   }
 
   /** @returns {number} Breite eines Truppen-Knopfs in der Leiste */
   slotWidth() {
-    return Math.floor((this.scenes.view.width - 16) / this.types.length);
+    return Math.floor((this.scenes.view.width - PANEL_W - 28) / this.types.length);
   }
 
   /**
@@ -189,92 +204,12 @@ export class DebugBattleScene {
     const { width, height } = this.scenes.view;
     ctx.fillStyle = THEME.background;
     ctx.fillRect(0, 0, width, height);
-    this.drawField(ctx);
-    this.drawTroops(ctx, alpha);
+    this.updateViewport();
+    this.renderer.frame();
+    this.renderer.renderBattle(ctx, this.battle, this.prev, alpha);
     this.drawTopBar(ctx);
     this.drawTroopBar(ctx);
     this.drawPanel(ctx);
-  }
-
-  /** @param {CanvasRenderingContext2D} ctx */
-  drawField(ctx) {
-    const { ox, oy, cell } = this.layout();
-    const battle = this.battle;
-    const mask = battle.grid.deployMask();
-    for (let cy = 0; cy < FIELD_SIZE; cy++) {
-      for (let cx = 0; cx < FIELD_SIZE; cx++) {
-        const border = cx < 2 || cy < 2 || cx >= FIELD_SIZE - 2 || cy >= FIELD_SIZE - 2;
-        ctx.fillStyle = border ? COLORS.border : COLORS.ground;
-        ctx.fillRect(ox + cx * cell, oy + cy * cell, cell, cell);
-        if (!mask[cellIndex(cx, cy)]) {
-          ctx.fillStyle = COLORS.noDeploy;
-          ctx.fillRect(ox + cx * cell, oy + cy * cell, cell, cell);
-        }
-      }
-    }
-    for (const b of battle.buildings) {
-      if (!b.alive) continue;
-      if (b.isTrap && !b.triggered) continue; // für den Angreifer unsichtbar
-      if (b.hidden && !b.revealed) continue;
-      const x = ox + b.x * cell;
-      const y = oy + b.y * cell;
-      const s = b.size * cell;
-      ctx.fillStyle = b.isWall ? COLORS.wall : b.isTrap ? COLORS.trap
-        : b.category === 'defense' ? COLORS.defense : COLORS.building;
-      ctx.fillRect(x + 1, y + 1, s - 2, s - 2);
-      if (b.hp100 < b.maxHp100 && !b.isTrap) this.hpBar(ctx, x + 1, y - 3, s - 2, b.hp100 / b.maxHp100);
-    }
-    const scale = cell / FP;
-    ctx.strokeStyle = COLORS.shot;
-    ctx.lineWidth = 1;
-    for (const e of battle.events) {
-      if (e.t !== 'shoot' || e.tick < battle.tick - 2) continue;
-      const from = battle.buildingById.get(e.from);
-      if (!from) continue;
-      ctx.beginPath();
-      ctx.moveTo(ox + (from.x + from.size / 2) * cell, oy + (from.y + from.size / 2) * cell);
-      ctx.lineTo(ox + e.x * scale, oy + e.y * scale);
-      ctx.stroke();
-    }
-  }
-
-  /**
-   * @param {CanvasRenderingContext2D} ctx
-   * @param {number} alpha
-   */
-  drawTroops(ctx, alpha) {
-    const { ox, oy, cell } = this.layout();
-    const scale = cell / FP;
-    for (const t of this.battle.troops) {
-      const p = this.prev.get(t.id) ?? t;
-      const x = ox + (p.x + (t.x - p.x) * alpha) * scale;
-      const y = oy + (p.y + (t.y - p.y) * alpha) * scale;
-      const r = Math.max(2, cell * (t.type === 'steingolem' ? 0.5 : 0.3));
-      ctx.fillStyle = TROOP_COLORS[t.type] ?? '#fff';
-      ctx.beginPath();
-      ctx.arc(x, y, r, 0, Math.PI * 2);
-      ctx.fill();
-      if (t.air) {
-        ctx.strokeStyle = '#000';
-        ctx.lineWidth = 1;
-        ctx.stroke();
-      }
-      if (t.hp100 < t.maxHp100) this.hpBar(ctx, x - r, y - r - 3, r * 2, t.hp100 / t.maxHp100);
-    }
-  }
-
-  /**
-   * @param {CanvasRenderingContext2D} ctx
-   * @param {number} x
-   * @param {number} y
-   * @param {number} w
-   * @param {number} f Anteil 0..1
-   */
-  hpBar(ctx, x, y, w, f) {
-    ctx.fillStyle = COLORS.hpBack;
-    ctx.fillRect(x, y, w, 2);
-    ctx.fillStyle = COLORS.hpFront;
-    ctx.fillRect(x, y, w * f, 2);
   }
 
   /** @param {CanvasRenderingContext2D} ctx */
@@ -291,6 +226,11 @@ export class DebugBattleScene {
     const ss = String(left % 60).padStart(2, '0');
     ctx.fillText(`⏱ ${mm}:${ss}    ${b.percent} %    ${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}`
       + `${this.live ? '    REPLAY' : ''}`, 10, TOP / 2);
+    ctx.font = `11px ${THEME.font}`;
+    ctx.textAlign = 'right';
+    ctx.fillStyle = THEME.textDim;
+    const cam = this.renderer.camera;
+    ctx.fillText(`${Math.round(this.renderer.fps)} FPS · Zoom ${cam.zoom.toFixed(2)}`, cam.viewport.x + cam.viewport.w - 4, TOP / 2);
   }
 
   /** @param {CanvasRenderingContext2D} ctx */
@@ -317,8 +257,7 @@ export class DebugBattleScene {
   /** @param {CanvasRenderingContext2D} ctx */
   drawPanel(ctx) {
     const { width } = this.scenes.view;
-    const { ox, cell } = this.layout();
-    const left = ox + FIELD_SIZE * cell + 12;
+    const left = width - PANEL_W - 4;
     const w = Math.min(140, width - left - 10);
     const cx = left + w / 2;
     const half = (w - 4) / 2;

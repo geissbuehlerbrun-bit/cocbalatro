@@ -29,6 +29,13 @@ function boot() {
   canvasView.resizeListeners.push((view) => { scenes.view = view; });
 
   attachPointerInput(canvas, (cx, cy) => canvasView.toGame(cx, cy), (e) => scenes.pointer(e));
+  // Mausrad-Zoom für Desktop-Tests (Iso-Ansicht)
+  canvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const p = canvasView.toGame(e.clientX, e.clientY);
+    const lines = e.deltaMode === 1 ? 16 : 1; // Zeilen → Pixel
+    scenes.wheel({ x: p.x, y: p.y, deltaY: e.deltaY * lines });
+  }, { passive: false });
 
   scenes.add('title', new TitleScene(scenes));
   scenes.add('sandbox', new SandboxScene(scenes));

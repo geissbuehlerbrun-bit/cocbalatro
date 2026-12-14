@@ -1,5 +1,6 @@
 /**
- * Debug-Szene «Pfad-Test»: Schlachtfeld 30 × 30 von oben.
+ * Debug-Szene «Pfad-Test»: Schlachtfeld 30 × 30 in der Iso-Ansicht
+ * (verschieben mit einem Finger, zoomen mit zwei Fingern oder Mausrad).
  * - Tippen: Mauer setzen / entfernen
  * - Lange drücken: Ziel (Kanone 3×3) setzen
  * - Doppeltipp: Start setzen
@@ -12,20 +13,18 @@ import { CONFIG } from '../config.js';
 import { BattleGrid, BORDER, FIELD_SIZE, cellCoords, cellIndex } from '../core/grid.js';
 import { computePath, pathCost } from '../core/pathfinding.js';
 import { toFP } from '../core/fixed.js';
+import { SceneRenderer } from '../render/scene-renderer.js';
+import { fieldToIso, screenToWorld, diamondPath } from '../render/iso.js';
 
 const TARGET_ID = 1;
 const FIRST_WALL_ID = 100;
 const COLORS = Object.freeze({
-  village: '#3d4a2c',
-  border: '#2b2a22',
-  gridLine: 'rgba(0, 0, 0, 0.25)',
-  noDeploy: 'rgba(200, 60, 40, 0.18)',
-  wall: '#9a9384',
-  target: '#e8a33d',
   start: '#5fd38d',
   path: '#ffe066',
-  breakWall: '#e0403a',
+  breakWall: 'rgba(235, 60, 50, 0.7)',
 });
+/** Breite der Knopf-Spalte rechts. */
+const PANEL_W = 176;
 
 /** Reichweiten zum Umschalten (aus CONFIG). */
 const RANGES = Object.freeze([
@@ -48,7 +47,17 @@ export class DebugPathScene {
         this.walls = [];
         this.recompute();
       }),
+      new Button('Mitte', () => this.renderer.camera.centerOnVillage()),
     ];
+    this.renderer = new SceneRenderer(3);
+    this.cameraReady = false;
+    const cam = this.renderer.camera;
+    cam.onTap = (px, py) => this.onTapCell(this.cellAt(px, py));
+    cam.onLongPress = (px, py) => {
+      this.pendingTap = null;
+      this.setTarget(this.cellAt(px, py));
+    };
+    cam.onDoubleTap = () => {}; // Doppeltipp = Start setzen (in onTapCell)
     this.reset();
   }
 
@@ -59,15 +68,12 @@ export class DebugPathScene {
     this.target = { cx: 14, cy: 14 };
     this.startCell = cellIndex(4, 15);
     this.rangeIndex = 0;
-    /** @type {{id: number, x: number, y: number, time: number, moved: boolean, longFired: boolean} | null} */
-    this.press = null;
     /** @type {{cell: number, time: number} | null} */
     this.pendingTap = null;
     this.recompute();
   }
 
   enter() {
-    this.press = null;
     this.pendingTap = null;
     for (const b of this.buttons) b.pressedBy = null;
   }
@@ -83,23 +89,26 @@ export class DebugPathScene {
     this.result = computePath(this.grid, this.startCell, TARGET_ID, RANGES[this.rangeIndex].rangeFP);
   }
 
-  /** @returns {{ox: number, oy: number, cell: number}} Lage des Rasters */
-  layout() {
-    const { height } = this.scenes.view;
-    const cell = Math.floor((height - 16) / FIELD_SIZE);
-    return { ox: 8, oy: Math.floor((height - cell * FIELD_SIZE) / 2), cell };
+  /** Bildbereich der Iso-Ansicht links der Knöpfe. */
+  updateViewport() {
+    const { width, height } = this.scenes.view;
+    this.renderer.camera.setViewport(0, 0, width - PANEL_W - 8, height);
+    if (!this.cameraReady) {
+      this.renderer.camera.reset();
+      this.cameraReady = true;
+    }
   }
 
   /**
-   * Feld unter einem Punkt oder -1.
+   * Feld unter einem Bildschirmpunkt (über screenToWorld) oder -1.
    * @param {number} x
    * @param {number} y
    * @returns {number}
    */
   cellAt(x, y) {
-    const { ox, oy, cell } = this.layout();
-    const cx = Math.floor((x - ox) / cell);
-    const cy = Math.floor((y - oy) / cell);
+    const f = screenToWorld(x, y, this.renderer.camera);
+    const cx = Math.floor(f.x);
+    const cy = Math.floor(f.y);
     if (cx < 0 || cy < 0 || cx >= FIELD_SIZE || cy >= FIELD_SIZE) return -1;
     return cellIndex(cx, cy);
   }
@@ -147,38 +156,20 @@ export class DebugPathScene {
   }
 
   tick() {
-    const now = performance.now();
-    const { longPressMs, doubleTapMs } = CONFIG.input;
-    if (this.press && !this.press.moved && !this.press.longFired && now - this.press.time >= longPressMs) {
-      this.press.longFired = true;
-      this.pendingTap = null;
-      this.setTarget(this.cellAt(this.press.x, this.press.y));
-    }
-    if (this.pendingTap && now - this.pendingTap.time > doubleTapMs) {
+    if (this.pendingTap && performance.now() - this.pendingTap.time > CONFIG.input.doubleTapMs) {
       this.toggleWall(this.pendingTap.cell);
       this.pendingTap = null;
     }
   }
 
-  /** @param {import('./pointer.js').GamePointerEvent} e */
-  onPointer(e) {
-    for (const b of this.buttons) if (b.handle(e)) return;
-    const now = performance.now();
-    if (e.type === 'down' && !this.press) {
-      this.press = { id: e.id, x: e.x, y: e.y, time: now, moved: false, longFired: false };
-      return;
-    }
-    if (!this.press || e.id !== this.press.id) return;
-    if (e.type === 'move') {
-      const tol = CONFIG.input.tapMoveTolerance;
-      if (Math.abs(e.x - this.press.x) > tol || Math.abs(e.y - this.press.y) > tol) this.press.moved = true;
-      return;
-    }
-    const press = this.press;
-    this.press = null;
-    if (e.type !== 'up' || press.moved || press.longFired) return;
-    const cell = this.cellAt(press.x, press.y);
+  /**
+   * Tipp auf ein Feld: zweiter Tipp aufs selbe Feld = Start, sonst Mauer
+   * (verzögert, damit ein Doppeltipp keine Mauer setzt).
+   * @param {number} cell
+   */
+  onTapCell(cell) {
     if (cell < 0) return;
+    const now = performance.now();
     if (this.pendingTap && this.pendingTap.cell === cell && now - this.pendingTap.time <= CONFIG.input.doubleTapMs) {
       this.pendingTap = null;
       this.setStart(cell);
@@ -186,6 +177,17 @@ export class DebugPathScene {
       if (this.pendingTap) this.toggleWall(this.pendingTap.cell);
       this.pendingTap = { cell, time: now };
     }
+  }
+
+  /** @param {{x: number, y: number, deltaY: number}} e */
+  onWheel(e) {
+    if (this.renderer.camera.contains(e.x, e.y)) this.renderer.camera.onWheel(e);
+  }
+
+  /** @param {import('./pointer.js').GamePointerEvent} e */
+  onPointer(e) {
+    for (const b of this.buttons) if (b.handle(e)) return;
+    this.renderer.camera.handle(e);
   }
 
   /**
@@ -196,76 +198,67 @@ export class DebugPathScene {
     const { width, height } = this.scenes.view;
     ctx.fillStyle = THEME.background;
     ctx.fillRect(0, 0, width, height);
-    this.drawGrid(ctx);
-    this.drawPath(ctx);
+    this.updateViewport();
+    this.renderer.frame();
+    this.renderer.withWorld(ctx, (c) => this.drawWorld(c));
     this.drawPanel(ctx);
   }
 
-  /** @param {CanvasRenderingContext2D} ctx */
-  drawGrid(ctx) {
-    const { ox, oy, cell } = this.layout();
-    const mask = this.grid.deployMask();
+  /**
+   * Feld in Welt-Koordinaten: rote Zone, Pfad, Gebäude (nach Tiefe), Start.
+   * @param {CanvasRenderingContext2D} ctx
+   */
+  drawWorld(ctx) {
+    const r = this.renderer;
+    r.ground.drawRedZone(ctx, this.grid.deployMask(), r.time);
     const breakWall = this.result.breakWall;
-    for (let i = 0; i < FIELD_SIZE * FIELD_SIZE; i++) {
-      const { cx, cy } = cellCoords(i);
-      const x = ox + cx * cell;
-      const y = oy + cy * cell;
-      ctx.fillStyle = this.inVillage(i) ? COLORS.village : COLORS.border;
-      ctx.fillRect(x, y, cell, cell);
-      if (!mask[i]) {
-        ctx.fillStyle = COLORS.noDeploy;
-        ctx.fillRect(x, y, cell, cell);
-      }
-      const id = this.grid.occupancy[i];
-      if (id === TARGET_ID) {
-        ctx.fillStyle = COLORS.target;
-        ctx.fillRect(x, y, cell, cell);
-      } else if (id !== 0) {
-        ctx.fillStyle = id === breakWall ? COLORS.breakWall : COLORS.wall;
-        ctx.fillRect(x + 1, y + 1, cell - 2, cell - 2);
-      }
-      ctx.strokeStyle = COLORS.gridLine;
-      ctx.lineWidth = 0.5;
-      ctx.strokeRect(x, y, cell, cell);
-    }
-  }
-
-  /** @param {CanvasRenderingContext2D} ctx */
-  drawPath(ctx) {
-    const { ox, oy, cell } = this.layout();
-    const center = (/** @type {number} */ c) => {
-      const { cx, cy } = cellCoords(c);
-      return [ox + (cx + 0.5) * cell, oy + (cy + 0.5) * cell];
-    };
+    const items = this.grid.buildings.map((b) => ({ b, depth: b.x + b.y + 2 * (b.size - 1) + 1 }))
+      .sort((a, b) => a.depth - b.depth);
     const path = this.result.path;
     if (path && path.length > 1) {
       ctx.strokeStyle = COLORS.path;
       ctx.lineWidth = 2;
+      ctx.lineJoin = 'round';
       ctx.beginPath();
       path.forEach((c, i) => {
-        const [x, y] = center(c);
-        if (i === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
+        const { cx, cy } = cellCoords(c);
+        const p = fieldToIso(cx + 0.5, cy + 0.5);
+        if (i === 0) ctx.moveTo(p.x, p.y);
+        else ctx.lineTo(p.x, p.y);
       });
       ctx.stroke();
     }
-    const [sx, sy] = center(this.startCell);
+    if (breakWall !== null) {
+      const w = this.grid.buildings.find((b) => b.id === breakWall);
+      if (w) {
+        ctx.fillStyle = COLORS.breakWall;
+        ctx.beginPath();
+        diamondPath(ctx, w.x - 0.3, w.y - 0.3, w.size + 0.6);
+        ctx.fill();
+      }
+    }
+    const { cx, cy } = cellCoords(this.startCell);
+    const s = fieldToIso(cx + 0.5, cy + 0.5);
+    ctx.fillStyle = 'rgba(20, 12, 4, 0.35)';
+    ctx.beginPath();
+    ctx.ellipse(s.x + 1, s.y + 1, 6, 3, 0, 0, Math.PI * 2);
+    ctx.fill();
+    for (const { b } of items) {
+      r.building(ctx, { id: b.id, type: b.type, level: 1, x: b.x, y: b.y, size: b.size });
+    }
     ctx.fillStyle = COLORS.start;
     ctx.beginPath();
-    ctx.arc(sx, sy, cell * 0.4, 0, Math.PI * 2);
+    ctx.arc(s.x, s.y - 5, 5, 0, Math.PI * 2);
     ctx.fill();
   }
 
   /** @param {CanvasRenderingContext2D} ctx */
   drawPanel(ctx) {
     const { width } = this.scenes.view;
-    const { ox, cell } = this.layout();
-    const left = ox + FIELD_SIZE * cell + 14;
-    const panelW = Math.max(120, width - left - 10);
+    const left = width - PANEL_W;
+    const panelW = PANEL_W - 10;
     const cx = left + panelW / 2;
-    this.buttons[0].place(cx, 28, Math.min(150, panelW), 32);
-    this.buttons[1].place(cx, 68, Math.min(150, panelW), 32);
-    this.buttons[2].place(cx, 108, Math.min(150, panelW), 32);
+    this.buttons.forEach((b, i) => b.place(cx, 24 + i * 36, panelW, 30));
     this.buttons[1].label = RANGES[this.rangeIndex].label;
     for (const b of this.buttons) b.render(ctx);
 
@@ -281,12 +274,14 @@ export class DebugPathScene {
       'Tippen: Mauer',
       'Lang drücken: Ziel',
       'Doppeltipp: Start',
-      'Rot getönt: kein Absetzen',
+      'Rot schraffiert: kein Absetzen',
+      '1 Finger ziehen: verschieben',
+      '2 Finger / Mausrad: Zoom',
     ];
     ctx.fillStyle = THEME.text;
     ctx.font = `12px ${THEME.font}`;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
-    lines.forEach((line, i) => ctx.fillText(line, left, 140 + i * 17));
+    lines.forEach((line, i) => ctx.fillText(line, left, 24 + this.buttons.length * 36 + i * 17));
   }
 }

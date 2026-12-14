@@ -14,6 +14,7 @@
  * @property {() => void} [tick]
  * @property {(ctx: CanvasRenderingContext2D, alpha: number) => void} [render]
  * @property {(event: import('./pointer.js').GamePointerEvent) => void} [onPointer]
+ * @property {(event: {x: number, y: number, deltaY: number}) => void} [onWheel] Mausrad (Desktop)
  */
 
 export class SceneManager {
@@ -67,5 +68,10 @@ export class SceneManager {
   /** @param {import('./pointer.js').GamePointerEvent} event */
   pointer(event) {
     this.current?.onPointer?.(event);
+  }
+
+  /** @param {{x: number, y: number, deltaY: number}} event */
+  wheel(event) {
+    this.current?.onWheel?.(event);
   }
 }
