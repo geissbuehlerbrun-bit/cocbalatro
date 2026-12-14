@@ -28,6 +28,7 @@ import { damagePerHit, levelMul, toFP, toHp100 } from './fixed.js';
  * @property {number} trapDelayTicks    Fallen
  * @property {number} effectRadiusFP    Federfalle
  * @property {number} maxSlotsRemoved   Federfalle
+ * @property {number} projectileTicks   Geschossflug in Ticks (0 = sofort)
  */
 
 /**
@@ -85,6 +86,7 @@ export function buildingStats(type, level) {
     trapDelayTicks: def.delayTicks ?? 0,
     effectRadiusFP: toFP(def.effectRadius ?? 0),
     maxSlotsRemoved: def.maxSlotsRemoved ?? 0,
+    projectileTicks: def.projectileTicks,
   };
 }
 

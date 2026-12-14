@@ -32,6 +32,11 @@ import { levelMul, toHp100 } from './fixed.js';
  * @property {boolean} hidden    unsichtbar bis aufgedeckt (Blitzturm)
  * @property {boolean} revealed
  * @property {boolean} countsForPercent
+ * @property {number | null} targetId  Verteidigung: aktuelles Truppen-Ziel
+ * @property {number} cooldown         Verteidigung: Ticks bis zum nächsten Schuss
+ * @property {number} facing           Flammenwerfer: Richtung 0..7
+ * @property {boolean} triggered       Falle: ausgelöst
+ * @property {number} fuseTick         Bombe: Tick der Explosion (-1 = keiner)
  */
 
 /**
@@ -40,7 +45,8 @@ import { levelMul, toHp100 } from './fixed.js';
  * @property {BattleGrid} grid
  * @property {BattleBuilding[]} buildings
  * @property {object[]} troops
- * @property {object[]} projectiles
+ * @property {object[]} projectiles         Geschosse der Truppen (Katapult)
+ * @property {object[]} defenseProjectiles  Geschosse der Verteidigung
  * @property {object[]} events
  * @property {IdGenerator} ids
  * @property {Rng} rng
@@ -80,6 +86,11 @@ export function createBattleState(buildings, options = {}) {
       hidden: def.hidden,
       revealed: !def.hidden,
       countsForPercent: def.countsForPercent,
+      targetId: null,
+      cooldown: 0,
+      facing: 0,
+      triggered: false,
+      fuseTick: -1,
     };
   });
   return {
@@ -88,6 +99,7 @@ export function createBattleState(buildings, options = {}) {
     buildings: list,
     troops: [],
     projectiles: [],
+    defenseProjectiles: [],
     events: [],
     ids: new IdGenerator(options.firstTroopId ?? 1),
     rng: new Rng(options.seed ?? 0),

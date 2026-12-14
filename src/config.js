@@ -40,6 +40,7 @@ function building(fields) {
     coneDeg: 0,
     hidden: false,
     revealRange: 0,
+    projectileTicks: 0,
     countsForPercent: true,
     ...fields,
   };
@@ -152,22 +153,22 @@ export const CONFIG = deepFreeze({
 
   // SPEC 5 – Gebäude (cost = Baukosten in Gold; attackInterval in Ticks)
   buildings: {
-    // Verteidigungen
-    kanone: building({ id: 'kanone', name: 'Kanone', category: 'defense', size: 3, hp: 420,
+    // Verteidigungen. projectileTicks = Geschossflug (0 = sofort), Prompt 7.
+    kanone: building({ id: 'kanone', projectileTicks: 3, name: 'Kanone', category: 'defense', size: 3, hp: 420,
       dps: 40, attackInterval: 8, range: 7, hitsGround: true, cost: 120, maxLevel: 5 }),
-    bogenturm: building({ id: 'bogenturm', name: 'Bogenturm', category: 'defense', size: 3, hp: 380,
+    bogenturm: building({ id: 'bogenturm', projectileTicks: 3, name: 'Bogenturm', category: 'defense', size: 3, hp: 380,
       dps: 22, attackInterval: 5, range: 9, hitsGround: true, hitsAir: true, cost: 130, maxLevel: 5 }),
-    moerser: building({ id: 'moerser', name: 'Mörser', category: 'defense', size: 3, hp: 450,
+    moerser: building({ id: 'moerser', projectileTicks: 15, name: 'Mörser', category: 'defense', size: 3, hp: 450,
       dps: 16, attackInterval: 30, range: 11, minRange: 4, hitsGround: true, splashRadius: 1.5,
       cost: 180, maxLevel: 5 }),
-    luftabwehr: building({ id: 'luftabwehr', name: 'Luftabwehr', category: 'defense', size: 3, hp: 500,
+    luftabwehr: building({ id: 'luftabwehr', projectileTicks: 4, name: 'Luftabwehr', category: 'defense', size: 3, hp: 500,
       dps: 80, attackInterval: 10, range: 10, hitsAir: true, cost: 120, maxLevel: 5 }),
-    flammenwerfer: building({ id: 'flammenwerfer', name: 'Flammenwerfer', category: 'defense', size: 2,
+    flammenwerfer: building({ id: 'flammenwerfer', projectileTicks: 0, name: 'Flammenwerfer', category: 'defense', size: 2,
       hp: 450, dps: 35, attackInterval: 2, range: 4, hitsGround: true, coneDeg: 60, cost: 160, maxLevel: 5 }),
-    blitzturm: building({ id: 'blitzturm', name: 'Blitzturm', category: 'defense', size: 2, hp: 400,
+    blitzturm: building({ id: 'blitzturm', projectileTicks: 0, name: 'Blitzturm', category: 'defense', size: 2, hp: 400,
       dps: 45, attackInterval: 6, range: 6, hitsGround: true, hitsAir: true, hidden: true,
       revealRange: 6, cost: 220, maxLevel: 5 }),
-    ballista: building({ id: 'ballista', name: 'Ballista', category: 'defense', size: 3, hp: 500,
+    ballista: building({ id: 'ballista', projectileTicks: 4, name: 'Ballista', category: 'defense', size: 3, hp: 500,
       dps: 60, attackInterval: 30, range: 12, hitsGround: true, cost: 220, maxLevel: 5 }),
 
     // Mauer und Fallen (zählen nicht für %). maxLevel der Fallen: SPEC nennt
