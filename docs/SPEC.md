@@ -1,0 +1,275 @@
+# Kobold-Raid – Spezifikation v1
+
+## 1 Überblick
+
+Ein Match besteht aus mehreren Antes. Jede Ante: Raid auf Kobold-Lager →
+Bauphase A → Raid auf Kobold-Festung → Bauphase B → Sperre → PvP → Ergebnis.
+Im PvP greifen beide Seiten gleichzeitig eine eingefrorene Kopie (Snapshot)
+des gegnerischen Dorfs an. Wer weniger Sterne holt (bei Gleichstand weniger
+%, dann mehr Zeit gebraucht), verliert Leben. Wer zuletzt noch Leben hat,
+gewinnt. Modi: 1vs1 (2 Handys) und 2vs2 (4 Handys; je 2 Spieler teilen sich
+eine Basis). Match-Optionen im Raum: Modus, Leben (1–5, Standard 3), Tutorial
+(normal/kurz).
+
+## 2 Ablauf einer Ante
+
+| Phase | Timer |
+|---|---|
+| Raid Kobold-Lager | 45 s |
+| Bauphase A | 60 s (in Ante 1: 90 s) |
+| Raid Kobold-Festung | 60 s |
+| Bauphase B | 75 s |
+| Sperre (Snapshot senden) | 3 s |
+| PvP | 90 s |
+| Ergebnis + Replays | 10 s |
+
+Bauphasen enden früher, wenn alle «Bereit» gedrückt haben. Raids enden früher
+bei 100 %, Aufgeben, oder wenn keine Truppen mehr auf dem Feld und im Vorrat
+sind. Dorf, Armee, Forschung und Ressourcen bleiben zwischen Antes erhalten.
+
+Leben: Verlierer eines PvP verliert 1 Leben. Unentschieden: niemand verliert.
+Blutmond ab Ante 4: Verlierer verliert 2 Leben, Unentschieden kostet beide 1
+Leben. Fallen beide gleichzeitig auf 0: Sieger ist, wer im ganzen Match mehr
+PvP-Sterne hat, dann mehr PvP-Prozent (Summe), sonst Unentschieden.
+
+## 3 Ressourcen
+
+Nur Gold und Energie.
+
+- Gold: neue Gebäude bauen, Rathaus-Stufen.
+- Energie: Truppen ausbilden, Truppen erforschen.
+- Upgrades aller Gebäude ausser Rathaus: wahlweise Gold oder Energie zum
+  gleichen Preis, auch gemischt.
+
+| Quelle | Gold | Energie |
+|---|---|---|
+| Start | 300 | 200 |
+| Kobold-Lager Ante 1, volle Beute | 400 | 250 |
+| Kobold-Festung Ante 1, volle Beute | 700 | 400 |
+| Grundeinkommen nach jedem Raid | 100 | 75 |
+| Goldmine pro Raid | 80, +40 je weitere Stufe | – |
+| Energiegenerator pro Raid | – | 60, +30 je weitere Stufe |
+| Trotz-Bonus für PvP-Verlierer | 150 × Ante-Nr. | 100 × Ante-Nr. |
+
+Kobold-Beute-Faktor pro Ante: A1 ×1, A2 ×1.5, A3 ×2.25, A4 ×3.4, ab A5 ×5.
+
+Lagergrenze: Basis 1000 Gold / 800 Energie. Jedes eigene Goldlager +1000 Gold
+(+500 je weitere Stufe), jeder Energiespeicher +800 Energie (+400 je weitere
+Stufe). Überschuss verfällt mit Hinweis.
+
+Im PvP wird nichts geplündert.
+
+## 4 Truppen
+
+Truppen sind dauerhaft: Im Kampf gefallene Truppen sind in der nächsten Runde
+wieder da. Ausbilden = dauerhaft zur Armee hinzufügen (kostet Energie).
+Armeelager-Kapazität begrenzt die Plätze. Truppen können für 0 zurückgegeben
+werden (keine Rückerstattung).
+
+| Truppe | Plätze | HP | Schaden/s | Schlag alle | Reichweite | Tempo (Felder/s) | Ziel | Energie | Kaserne |
+|---|---|---|---|---|---|---|---|---|---|
+| Krieger | 1 | 120 | 14 | 1.0 s | 0.6 | 2.0 | nächstes Gebäude | 25 | 1 |
+| Bogenschütze | 1 | 55 | 12 | 1.0 s | 3.5 | 2.0 | nächstes Gebäude | 25 | 1 |
+| Plünderer | 1 | 60 | 10 (×2 an Lagern, Minen, Generatoren) | 1.0 s | 0.6 | 3.0 | Ressourcengebäude | 20 | 2 |
+| Sprengmeister | 2 | 60 | einmalig: 400 an Mauern r 1.5, 60 an Gebäuden | – | 0.6 | 3.0 | Mauern | 40 | 2 |
+| Schildträger | 5 | 800 | 22 | 1.5 s | 0.6 | 1.2 | nur Verteidigungen | 100 | 3 |
+| Katapult | 3 | 120 | 30, Fläche r 1 | 2.5 s | 8 | 0.8 | nächstes Gebäude, schiesst über Mauern | 90 | 3 |
+| Magier | 4 | 110 | 42, Fläche r 1 | 1.5 s | 3 | 1.6 | nächstes Gebäude | 100 | 4 |
+| Bombenballon (Luft) | 4 | 320 | 50, Fläche r 1 | 2.0 s | 0.6 | 1.0 | nur Verteidigungen | 120 | 4 |
+| Heiler (Luft) | 5 | 300 | heilt 30/s in r 2 | 0.5 s | 4 | 1.5 | folgt nächster Bodentruppe | 110 | 5 |
+| Greif (Luft) | 6 | 500 | 45 | 1.0 s | 1.0 | 2.0 | nächstes Gebäude | 150 | 5 |
+| Steingolem | 12 | 2400 | 25 | 2.0 s | 0.6 | 0.8 | nur Verteidigungen | 220 | 6 |
+
+Sonderregeln: Steingolem zerfällt beim Tod in 2 Mini-Golems (je 400 HP, 10/s,
+Schlag alle 1.0 s, Tempo 1.2, Ziel Verteidigungen, 0 Plätze). Heiler heilen
+keine Lufttruppen und keine Heiler. Gibt es kein Gebäude des Zieltyps mehr,
+greift die Truppe das nächste beliebige Gebäude an. Mauern sind nie «nächstes
+Gebäude», nur Wegblocker. Lufttruppen fliegen geradeaus über alles.
+
+Forschung (Labor, kostet Energie): pro Stufe +15 % HP und Schaden. Stufe 2:
+100, 3: 200, 4: 350, 5: 550 Energie. Maximal = Labor-Stufe.
+
+## 5 Gebäude
+
+Dorf-Raster 26 × 26 Felder. Maximale Stufe eines Gebäudes = min(Rathaus-Stufe
++ 1, eigenes Maximum). Upgrade-Regel (alle Gebäude ausser Rathaus, Kaserne,
+Armeelager, Labor): jede Stufe +20 % HP und Schaden bzw. Produktion; Kosten =
+Baukosten × 0.75 × (Zielstufe − 1), gerundet. Bezahlen mit Gold oder Energie
+oder gemischt.
+
+Verteidigungen (max. Stufe 5):
+
+| Gebäude | Grösse | HP | Schaden/s | Schuss alle | Reichweite | Trifft | Gold |
+|---|---|---|---|---|---|---|---|
+| Kanone | 3×3 | 420 | 40 | 0.8 s | 7 | Boden | 120 |
+| Bogenturm | 3×3 | 380 | 22 | 0.5 s | 9 | Boden + Luft | 130 |
+| Mörser | 3×3 | 450 | 16, Fläche r 1.5 | 3.0 s | 4 bis 11 | Boden | 180 |
+| Luftabwehr | 3×3 | 500 | 80 | 1.0 s | 10 | nur Luft | 120 |
+| Flammenwerfer | 2×2 | 450 | 35, Kegel 60° | 0.2 s | 4 | Boden | 160 |
+| Blitzturm | 2×2 | 400 | 45 | 0.6 s | 6 | Boden + Luft | 220 |
+| Ballista | 3×3 | 500 | 60 | 3.0 s | 12 | Boden | 220 |
+
+Blitzturm ist unsichtbar und nicht angreifbar, bis eine Truppe näher als 6
+Felder ist; danach dauerhaft sichtbar.
+
+Fallen und Mauern (Fallen sind für den Angreifer unsichtbar, zählen nicht für
+%):
+
+| Objekt | Wirkung | Gold |
+|---|---|---|
+| Mauer 1×1 | 300 HP (St. 2: 360, 3: 430, 4: 520, 5: 620) | 5 |
+| Bombe 1×1 | löst aus bei Bodentruppe in r 1, explodiert nach 0.5 s: 60 Schaden r 1.5 | 30 |
+| Federfalle 1×1 | löst aus bei Bodentruppe darauf; entfernt Bodentruppen in r 1 nach ID sortiert bis max. 5 Plätze | 60 |
+| Luftmine 1×1 | löst aus bei Lufttruppe in r 1.5: 250 Schaden an dieser Truppe | 50 |
+
+Fallen sind nach dem Auslösen für diesen Kampf verbraucht.
+
+Haupt- und Wirtschaftsgebäude:
+
+| Gebäude | Grösse | HP | Wirkung | Gold |
+|---|---|---|---|---|
+| Rathaus | 4×4 | 1500 (+400/Stufe) | bestimmt Limits, max. St. 5 | St. 2: 500, 3: 900, 4: 1400, 5: 2000 (nur Gold) |
+| Kaserne | 3×3 | 500 | schaltet Truppen frei, max. St. 6 | Upgrade: 150 / 300 / 500 / 800 / 1100 |
+| Armeelager | 4×4 | 600 | 20 Plätze, +10 pro Stufe, max. St. 6 | Upgrade: 150 / 300 / 500 / 800 / 1100 |
+| Labor | 3×3 | 500 | Forschung bis Labor-Stufe, max. St. 5 | Bau 250; Upgrade 300 / 500 / 800 / 1100 |
+| Goldmine | 2×2 | 350 | +80 Gold pro Raid | 250 |
+| Energiegenerator | 2×2 | 350 | +60 Energie pro Raid | 250 |
+| Goldlager | 3×3 | 500 | +1000 Lagergrenze Gold | 150 |
+| Energiespeicher | 3×3 | 500 | +800 Lagergrenze Energie | 150 |
+
+Kaserne-, Armeelager- und Labor-Upgrades: Gold oder Energie, +20 % HP pro
+Stufe.
+
+Limits pro Rathaus-Stufe (RH1/RH2/RH3/RH4/RH5):
+Kanone 2/2/3/3/4 · Bogenturm 1/2/2/3/3 · Mörser 0/1/1/2/2 · Luftabwehr
+0/1/1/2/2 · Flammenwerfer 0/0/1/1/2 · Blitzturm 0/0/0/1/2 · Ballista
+0/0/0/1/1 · Bombe 2/3/4/5/6 · Federfalle 0/1/2/2/3 · Luftmine 0/1/1/2/3 ·
+Mauer 15/30/45/60/75 · Goldmine 1/1/2/2/3 · Energiegenerator 1/1/2/2/3 ·
+Goldlager 1/1/2/2/3 · Energiespeicher 1/1/2/2/3 · Labor 0/1/1/1/1 · Kaserne,
+Armeelager, Rathaus je 1.
+
+Kaserne schaltet frei: St. 1 Krieger, Bogenschütze · St. 2 Plünderer,
+Sprengmeister · St. 3 Schildträger, Katapult · St. 4 Magier, Bombenballon ·
+St. 5 Heiler, Greif · St. 6 Steingolem.
+
+Startdorf: Rathaus St. 1 (Mitte), Kaserne St. 1, Armeelager St. 1, 8 Mauern.
+Startarmee: 10 Krieger, 6 Bogenschützen. Keine Verteidigung (die erste Kanone
+kommt im Tutorial).
+
+## 6 Sichtbare Upgrades
+
+Jede Stufe jedes Gebäudes und jeder Truppe sieht sichtbar anders aus.
+
+Mauern: St. 1 Holzpalisade · St. 2 grauer Feldstein · St. 3 behauene
+Steinblöcke mit Eisenbändern · St. 4 dunkler Basalt mit Zinnen · St. 5
+goldverzierter Stein mit leuchtenden Runen. Mauern verbinden sich automatisch
+mit Nachbarn (gerade, Ecke, T, Kreuz, Ende, einzeln), auch bei verschiedenen
+Stufen. Risse unter 50 % HP, bröckelnd unter 25 %. Knopf «Alle Mauern
+upgraden» upgradet die schwächsten zuerst, so viele wie bezahlbar.
+
+Andere Gebäude: St. 1 Holz und Seil · St. 2 Steinsockel, Metallbeschläge ·
+St. 3 neue Form (z. B. Kanone Doppellauf, Bogenturm höher mit Dach) · St. 4
+dunkles Metall, Banner in Spielerfarbe · St. 5 Gold-Details, Leucht-Effekt,
+stärkerer Schuss-Effekt.
+
+Truppen: Rüstung Leder → Eisen → Stahl → Dunkelstahl → Gold je
+Forschungsstufe; ab Stufe 3 andere Waffe.
+
+Rathaus: Holzhaus → Steinhaus → Turm → Burg → Festung.
+
+Lange drücken auf ein Gebäude zeigt Name, Stufe, HP.
+
+## 7 Kobold-Dörfer
+
+Alle Spieler eines Matches greifen in derselben Runde dasselbe Layout an
+(Seed). 4 Layouts pro Art. Kobold-Gebäudestufe = Ante-Nr. (max. 5). Beute: 20
+% im Kobold-Rathaus, 80 % verteilt auf Goldlager (Gold) bzw. Energiespeicher
+(Energie); Auszahlung anteilig zum zugefügten Schaden an diesen Gebäuden.
+
+Kobold-Lager (Ante 1): Rathaus 1000 HP, 1 Kanone, 1 Bogenturm, 10 Mauern, 2
+Goldlager, 1 Energiespeicher, 3 Hütten. Ziel mit Startarmee: 60–80 %.
+
+Kobold-Festung (Ante 1): Rathaus 1500 HP, 2 Kanonen, 1 Bogenturm, 1 Mörser, 1
+Luftabwehr, 2 Bomben, 20 Mauern als geschlossener Ring um Rathaus und Lager,
+3 Goldlager, 2 Energiespeicher, 4 Hütten. Ziel mit Startarmee: 25–40 %.
+
+Neu in der Festung: Ante 2 Flammenwerfer, Federfalle · Ante 3 Blitzturm,
+Luftmine, 2. Mörser · Ante 4 Ballista · Ante 5+ 2. Blitzturm. Kobold-Lager
+bekommt ab Ante 2 je 1 Verteidigung mehr (abwechselnd Bogenturm, Kanone).
+
+Kobold-Gebäude: Goldlager 400 HP, Energiespeicher 400 HP, Hütte 200 HP, +20 %
+pro Stufe.
+
+## 8 Tutorial (Bauphase A in Ante 1)
+
+Alle Spieler bekommen dasselbe gratis: (1) eine Kanone platzieren, (2) diese
+Kanone gratis auf Stufe 2 upgraden, (3) 3 Krieger gratis ausbilden. «Bereit»
+erst danach möglich. Option «kurz»: alles wird automatisch erledigt (Kanone
+neben das Rathaus).
+
+## 9 Kampfregeln
+
+Schlachtfeld = Dorf-Raster 26 × 26 plus 2 Felder Rand rundum (30 × 30).
+Simulation mit 10 Ticks pro Sekunde, nur Ganzzahlen: Positionen in
+Tausendstel-Feldern, HP und Schaden intern ×100. Absetzen nur auf Feldern mit
+mindestens 2 Felder Abstand zu jedem Gebäude inklusive Mauern (rote Zone wird
+angezeigt). Antippen = 1 Einheit, gedrückt halten = 5 Einheiten pro Sekunde.
+Truppen erscheinen nach 5 Ticks (Portal-Animation 0.5 s).
+
+Zielwahl: nächstes passendes Gebäude nach Luftlinie zum nächsten Feld des
+Gebäudes; Gleichstand → kleinere Gebäude-ID. Ziel wird behalten, bis es
+zerstört ist.
+
+Wegfindung Boden: A* auf dem Raster (8 Richtungen, keine Ecken schneiden).
+Kein Weg oder Weg länger als 3 × Luftlinie → die Truppe greift die erste
+Mauer auf der Luftlinie an. Neuberechnung, wenn eine Mauer fällt.
+
+Verteidigungen: zielen auf die nächste erreichbare Truppe in Reichweite;
+Gleichstand → kleinere Truppen-ID; wechseln erst bei Tod oder Verlassen der
+Reichweite.
+
+Prozent = zerstörte Gebäude / alle Gebäude (ohne Mauern und Fallen),
+abgerundet.
+
+Sterne: 1 Stern ab 50 %, 1 Stern für zerstörtes Rathaus, 1 Stern für 100 %.
+
+Kampfende: Zeit um, 100 %, keine Truppen mehr auf Feld und im Vorrat, oder
+Aufgeben.
+
+## 10 PvP und Leben
+
+Wer verliert: weniger Sterne → weniger % → mehr Zeit gebraucht → sonst
+Unentschieden. Gegnerisches Dorf erst beim Angriff sichtbar. Verlierer
+bekommt Trotz-Bonus. Nach dem PvP sehen alle beide Replays.
+
+## 11 2vs2
+
+Ein Team = ein gemeinsames Rathaus, ein Dorf, eine Kasse, eine Armee,
+gemeinsame Leben. Alle Zahlen wie im 1vs1. Beide Spieler bauen gleichzeitig;
+ein Gebäude, das ein Spieler gerade hält, ist für den anderen gesperrt
+(Spielerfarbe). Käufe prüft der Host in Ankunftsreihenfolge («Nicht genug
+Gold»). Beide setzen gleichzeitig Truppen aus der gemeinsamen Armee ab
+(Lockstep). Wollen beide im selben Tick die letzte Einheit, bekommt sie die
+kleinere Spieler-ID. Ping: Feld lange drücken → Markierung «Hier angreifen» /
+«Vorsicht» für 3 s. Beide müssen «Bereit» drücken.
+
+## 12 Netzwerk und Determinismus
+
+Gleiche Eingaben ergeben auf jedem Gerät exakt dasselbe Ergebnis. Seed-
+basierter Zufall (mulberry32). Im Kampf werden nur Befehle gesendet: {Truppe,
+Feld, Tick}. Ein Befehl gilt bei Tick + 5. Kommt eine Eingabe zu spät, wartet
+die Simulation max. 1 s. Host: erstellt Raum (4-stelliger Code), führt Timer,
+prüft Käufe, rechnet jedes Replay nach (Prüfsumme). Verlässt der Host das
+Spiel, übernimmt der nächste. Verbindungsabbruch: 60 s Wiederverbinden; im
+Kampf zählt, was abgesetzt war; im 2vs2 spielt der Partner weiter.
+
+## 13 Balancing-Zielwerte
+
+Startarmee vs. Kobold-Lager A1: 60–80 % · PvP-Schnitt 40–60 % · 3 Sterne im
+PvP unter 15 % · Unentschieden unter 5 % · keine Truppe über 40 % der Plätze
+in Gewinner-Armeen · jede Truppe in mind. 15 % der Armeen ab Ante 3 ·
+Siegquote jeder Bot-Strategie 35–65 % · Siegquote nach erster PvP-Niederlage
+mind. 30 % · Dauer bei 3 Leben 14–20 min.
+
+Kampfwert = Wurzel(HP × Schaden/s) × F / Kosten. Truppen sollen 1.35–1.65 pro
+Energie liegen, Verteidigungen 0.9–1.15 pro Gold.
