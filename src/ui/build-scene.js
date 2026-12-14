@@ -19,8 +19,9 @@ import { THEME } from '../render/theme.js';
 import { playTick, unlockAudio } from '../audio/tick.js';
 import { BuildPlacer, drawRange } from './build-placer.js';
 import { BuildButtons } from './build-hud.js';
-import { TutorialBar } from './build-tutorial.js';
-import { drawBuildHud, selectTiles } from './build-overlay.js';
+import { armySink, buildAction, buildTarget, openTutorialUpgrade, watchTutorial } from './build-scene-tutorial.js';
+import { tutorialStep } from './tutorial-steps.js';
+import { askMenu, drawBuildHud, selectTiles } from './build-overlay.js';
 import { createSandboxHost, BOT_ID } from './build-launch.js';
 import { loadPixelFont } from './pixel-font.js';
 import { PixelButton, UI } from './pixel-ui.js';
@@ -56,7 +57,7 @@ export class BuildScene {
     this.placer = new BuildPlacer({ camera: cam, village, sink, toast, onPlaced: (ids) => { this.selection = ids.slice(0, 1); } });
     const close = () => { this.panel = null; };
     this.shop = new ShopPanel({ village, renderer: this.renderer, toast, close, pick: (type, e) => this.pick(type, e) });
-    this.army = new ArmyPanel({ side: () => this.host.side, sink, renderer: this.renderer, dialog: this.dialog, toast, close });
+    this.army = new ArmyPanel({ side: () => this.host.side, sink: armySink(this), renderer: this.renderer, dialog: this.dialog, toast, close });
     this.research = new ResearchPanel({ village, sink, renderer: this.renderer, toast, close });
     this.upgradeHost = { village, sink, dialog: this.dialog, toast, onUpgraded: (/** @type {number[]} */ ids) => this.celebrate(ids) };
     this.info = new InfoBar({
@@ -83,8 +84,7 @@ export class BuildScene {
     this.inventoryButton = new PixelButton('', () => this.placeInventory(), { fill: '#8a5a2b', light: '#c08a4a' });
     this.againButton = new PixelButton('Nochmal', () => this.enter({}));
     this.backButton = new PixelButton('Zurück', () => scenes.go('sandbox'), { fill: '#5a4a3a', light: '#9a8a7a' });
-    this.tutorial = new TutorialBar({ scene: () => this, celebrate: (ids) => this.celebrate(ids), toast });
-    this.menuButton = new PixelButton('Menü', () => this.askMenu(), { fill: '#5a4a3a', light: '#9a8a7a' });
+    this.menuButton = new PixelButton('Menü', () => askMenu(this), { fill: '#5a4a3a', light: '#9a8a7a' });
     loadPixelFont();
   }
 
@@ -112,6 +112,17 @@ export class BuildScene {
     this.placer.cancel();
     this.placer.undoStack = [];
     this.startPhase = this.host.match.phase;
+    this.tutorialSeen = { ...this.host.side.tutorial };
+  }
+
+  /** Spotlight-Ziel fürs Tutorial. @param {string} name */
+  tutorialTarget(name) {
+    return buildTarget(this, name);
+  }
+
+  /** Aktion eines Tutorial-Schritts. @param {string} name */
+  tutorialAction(name) {
+    buildAction(this, name);
   }
 
   exit() {
@@ -146,6 +157,7 @@ export class BuildScene {
   tick() {
     if (!this.running) return;
     this.host.tick();
+    watchTutorial(this);
     // Bot: wird bereit, kurz nachdem der Spieler bereit ist
     if (this.myReady && this.botAt && performance.now() >= this.botAt) {
       this.botAt = 0;
@@ -166,20 +178,6 @@ export class BuildScene {
     this.placer.cancel();
     this.panel = null;
     if (!this.managed) this.botAt = performance.now() + BU.sandbox.botReadyAfterMs;
-  }
-
-  /** Match verlassen (Stand ist nach jeder Phase gespeichert). */
-  askMenu() {
-    const leave = this.onMenu;
-    if (!leave) return;
-    this.dialog.show({
-      title: 'Zum Menü?',
-      lines: ['Das Match wird gespeichert.', 'Du kannst es später fortsetzen.'],
-      buttons: [
-        { label: 'Zum Menü', onPress: () => { this.dialog.close(); leave(); }, fill: UI.redDark },
-        { label: 'Weiterspielen', onPress: () => this.dialog.close() },
-      ],
-    });
   }
 
   /**
@@ -210,6 +208,10 @@ export class BuildScene {
   /** @param {number[]} ids */
   openUpgradeFor(ids) {
     if (ids.length > 1) { openGroupUpgrade(this.upgradeHost, ids); return; }
+    if (tutorialStep(this.host.match, this.host.side) === 2 && ids[0] === this.host.side.tutorial.kanoneId) {
+      openTutorialUpgrade(this);
+      return;
+    }
     const b = findBuilding(this.village, ids[0]);
     if (!b || b.x === null || b.y === null) return;
     // Gebäude in die obere Bildhälfte fahren, damit die Vorschau sichtbar bleibt
@@ -277,7 +279,7 @@ export class BuildScene {
       return;
     }
     if (this.dialog.open) { this.dialog.handle(e); return; }
-    if (this.tutorial.handle(e) || (this.onMenu && this.menuButton.handle(e))) return;
+    if (this.onMenu && this.menuButton.handle(e)) return;
     if (this.pending && e.id === this.pending.pointer) { this.pendingPointer(e); return; }
     const p = this.placer;
     const extra = [this.okButton, this.noButton, this.doneButton, this.inventoryButton];
@@ -324,6 +326,7 @@ export class BuildScene {
     if (e.type === 'up') {
       this.selection = this.selection.length > 1 && this.selection.includes(pd.building) ? this.selection : [pd.building];
       this.panel = null;
+      if (pd.building === this.host.side.tutorial.kanoneId) this.scenes.emit?.('cannonSelected');
     }
   }
 

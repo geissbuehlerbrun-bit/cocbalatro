@@ -15,7 +15,7 @@ eine Basis). Match-Optionen im Raum: Modus, Leben (1–5, Standard 3), Tutorial
 
 | Phase | Timer |
 |---|---|
-| Raid Kobold-Lager | 45 s |
+| Raid Kobold-Lager | 45 s (allererster Raid in Ante 1 mit Tutorial «normal»: 60 s, für alle gleich) |
 | Bauphase A | 60 s (in Ante 1: 90 s) |
 | Raid Kobold-Festung | 60 s |
 | Bauphase B | 75 s |
@@ -205,9 +205,17 @@ pro Stufe.
 ## 8 Tutorial (Bauphase A in Ante 1)
 
 Alle Spieler bekommen dasselbe gratis: (1) eine Kanone platzieren, (2) diese
-Kanone gratis auf Stufe 2 upgraden, (3) 3 Krieger gratis ausbilden. «Bereit»
-erst danach möglich. Option «kurz»: alles wird automatisch erledigt (Kanone
-neben das Rathaus).
+Kanone gratis auf Stufe 2 upgraden, (3) 3 Krieger gratis ausbilden (einzeln).
+«Bereit» erst danach möglich. Option «kurz»: alles wird automatisch erledigt
+(Kanone neben das Rathaus).
+
+Die Gratis-Schritte sind eigene Aktionen (tutorialPlaceCannon,
+tutorialUpgradeCannon, tutorialTrain), damit sie im Multiplayer für alle gleich
+geprüft werden: nur in Bauphase A von Ante 1, je einmal pro Seite (Krieger:
+dreimal je einer). Im 2vs2 erledigt sie der Spieler, der zuerst tippt.
+Mit Tutorial «normal» erklärt der Kobold-Erzähler «Knirps» die ersten Schritte
+im Kampf und in der Bauphase; der allererste Kobold-Lager-Raid dauert dafür
+60 statt 45 Sekunden.
 
 ## 9 Kampfregeln
 

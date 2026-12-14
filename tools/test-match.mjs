@@ -11,6 +11,7 @@ import {
 import { applyIncome, incomeAfterRaid, lootForKobold, trotzBonus } from '../src/core/economy.js';
 import { createStartVillage, placeNew } from '../src/core/village.js';
 import { checksum } from '../src/core/hash.js';
+import { raidSeconds } from '../src/core/match-phases.js';
 
 console.log('src/core/match.js + economy.js – Tests');
 
@@ -65,11 +66,12 @@ function newMatch(extra = {}) {
   return ok(createMatch({ seed: 42, mode: '1v1', lives: 3, players: [1, 2], ...extra }));
 }
 
-test('Neues Match: Startdorf, Startarmee, Ante 1, Raid Kobold-Lager mit 45 s', () => {
+test('Neues Match: Startdorf, Startarmee, Ante 1, Raid Kobold-Lager mit 60 s (Tutorial), «kurz» 45 s', () => {
   const m = newMatch();
   assertEqual(m.phase, 'raidLager', 'Phase');
   assertEqual(m.ante, 1, 'Ante');
-  assertEqual(m.phaseEndsAtTick, 450, 'Timer');
+  assertEqual(m.phaseEndsAtTick, 600, 'Timer (Tutorial «normal»)');
+  assertEqual(newMatch({ tutorial: 'kurz' }).phaseEndsAtTick, 450, 'Timer «kurz»');
   assertEqual(m.sides.length, 2, 'Seiten');
   assertEqual(m.sides[0].village.gold, 300, 'Startgold');
   assertEqual(m.sides[1].army.troops.krieger, 10, 'Startarmee');
@@ -222,15 +224,22 @@ test('Wirtschaft: Kobold-Beute pro Ante, Minen, Generatoren, applyIncome', () =>
 });
 
 test('Tutorial: Bereit erst danach; Kanone, Upgrade und 3 Krieger sind gratis', () => {
-  let m = ok(advance(newMatch(), 500));
+  let m = ok(advance(newMatch(), 650));
   assertEqual(m.phase, 'buildA', 'Phase');
-  assertEqual(m.phaseEndsAtTick, 500 + 900, 'Bauphase A in Ante 1 = 90 s');
+  assertEqual(m.phaseEndsAtTick, 650 + 900, 'Bauphase A in Ante 1 = 90 s');
   assert(!setReady(m, 1, true).ok, 'ohne Tutorial nicht bereit');
   const gold = m.sides[0].village.gold;
   const energy = m.sides[0].village.energy;
-  m = ok(applyAction(m, 1, { sideId: 0, type: 'tutorialPlace', x: 2, y: 2 }));
-  m = ok(applyAction(m, 1, { sideId: 0, type: 'tutorialUpgrade' }));
-  m = ok(applyAction(m, 1, { sideId: 0, type: 'tutorialTrain' }));
+  m = ok(applyAction(m, 1, { sideId: 0, type: 'tutorialPlaceCannon', x: 2, y: 2 }));
+  assert(!applyAction(m, 1, { sideId: 0, type: 'tutorialPlaceCannon', x: 6, y: 2 }).ok, 'Kanone nur einmal');
+  m = ok(applyAction(m, 1, { sideId: 0, type: 'tutorialUpgradeCannon' }));
+  assert(!applyAction(m, 1, { sideId: 0, type: 'tutorialUpgradeCannon' }).ok, 'Upgrade nur einmal');
+  for (let i = 0; i < 3; i++) {
+    assert(!setReady(m, 1, true).ok, `vor Krieger ${i + 1} nicht bereit`);
+    m = ok(applyAction(m, 1, { sideId: 0, type: 'tutorialTrain' }));
+    assertEqual(m.sides[0].tutorial.trained, i + 1, 'Zähler Gratis-Truppen');
+  }
+  assert(!applyAction(m, 1, { sideId: 0, type: 'tutorialTrain' }).ok, 'nur 3 Gratis-Krieger');
   const s = m.sides[0];
   assertEqual(s.village.gold, gold, 'Gold unverändert');
   assertEqual(s.village.energy, energy, 'Energie unverändert');
@@ -239,6 +248,31 @@ test('Tutorial: Bereit erst danach; Kanone, Upgrade und 3 Krieger sind gratis', 
   m = ok(setReady(m, 1, true));
   m = ok(advance(m, m.tick));
   assertEqual(m.phase, 'buildA', 'Gegner noch nicht bereit');
+});
+
+test('Tutorial «normal»: erster Lager-Raid 60 s, danach 45 s; «kurz» 45 s', () => {
+  const m = newMatch();
+  assertEqual(m.phase, 'raidLager', 'Start mit Lager');
+  assertEqual(m.phaseEndsAtTick - m.tick, CONFIG.timers.raidLagerTutorial * CONFIG.battle.ticksPerSecond, 'Phase 60 s');
+  assertEqual(raidSeconds('lager', 1, 'normal'), CONFIG.timers.raidLagerTutorial, 'Ante 1 normal');
+  assertEqual(raidSeconds('lager', 1, 'kurz'), CONFIG.timers.koboldCamp, 'Ante 1 kurz');
+  assertEqual(raidSeconds('lager', 2, 'normal'), CONFIG.timers.koboldCamp, 'Ante 2');
+  assertEqual(raidSeconds('festung', 1, 'normal'), CONFIG.timers.koboldFortress, 'Festung');
+});
+
+test('2vs2: Tutorial-Schritte erledigt der Spieler, der zuerst tippt', () => {
+  let m = ok(createMatch({ seed: 9, mode: '2v2', players: [[1, 2], [3, 4]], tutorial: 'normal' }));
+  m = ok(advance(m, 650));
+  assertEqual(m.phase, 'buildA', 'Phase');
+  m = ok(applyAction(m, 2, { sideId: 0, type: 'tutorialPlaceCannon', x: 2, y: 2 }));
+  assert(!applyAction(m, 1, { sideId: 0, type: 'tutorialPlaceCannon', x: 6, y: 2 }).ok, 'Mitspieler kann nicht nochmals');
+  m = ok(applyAction(m, 1, { sideId: 0, type: 'tutorialUpgradeCannon' }));
+  m = ok(applyAction(m, 2, { sideId: 0, type: 'tutorialTrain' }));
+  m = ok(applyAction(m, 1, { sideId: 0, type: 'tutorialTrain' }));
+  m = ok(applyAction(m, 2, { sideId: 0, type: 'tutorialTrain' }));
+  assert(m.sides[0].tutorial.troops, 'Seite 0 fertig');
+  assert(!m.sides[1].tutorial.kanone, 'Seite 1 unberührt');
+  assert(!applyAction(m, 3, { sideId: 0, type: 'tutorialTrain' }).ok, 'fremde Seite');
 });
 
 test('Option «kurz»: Tutorial automatisch; alle bereit → Bauphase endet sofort', () => {

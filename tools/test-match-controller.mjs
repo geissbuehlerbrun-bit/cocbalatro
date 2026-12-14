@@ -64,7 +64,9 @@ function botView(seed) {
         log.builds += 1;
         const m = host.match;
         if (m.ante === 1 && m.phase === 'buildA' && m.tutorialMode === 'normal') {
-          for (const type of ['tutorialPlace', 'tutorialUpgrade', 'tutorialTrain']) assert(host.apply({ type }).ok, type);
+          for (const type of ['tutorialPlaceCannon', 'tutorialUpgradeCannon', 'tutorialTrain', 'tutorialTrain', 'tutorialTrain']) {
+            assert(host.apply({ type }).ok, type);
+          }
         }
         for (const a of planBuild(host.side.village, host.side.army, 'ausgeglichen', rng)) host.apply(a);
         host.apply({ type: 'arrange', positions: planLayout(host.side.village, 'kern', rng) });

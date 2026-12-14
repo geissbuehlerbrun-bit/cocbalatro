@@ -15,7 +15,7 @@
 import { CONFIG } from '../config.js';
 import { buildKoboldVillage, koboldLoot } from '../core/kobold.js';
 import { advance, applyAction, createMatch, setReady, snapshotForPvp } from '../core/match.js';
-import { BUILD_PHASES, readyAllowed } from '../core/match-phases.js';
+import { BUILD_PHASES, raidSeconds, readyAllowed } from '../core/match-phases.js';
 import { submitPvpResult, submitRaidResult } from '../core/match-results.js';
 import { KOBOLD_LAYOUTS } from '../../data/kobold-layouts.js';
 import { BattleJobs } from './battle-jobs.js';
@@ -179,7 +179,7 @@ export class MatchController {
     const art = m.phase === 'raidLager' ? 'lager' : 'festung';
     const name = layoutName(art, m.koboldLayouts[art]);
     const village = buildKoboldVillage(art, m.koboldLayouts[art], m.ante);
-    const seconds = art === 'lager' ? CONFIG.timers.koboldCamp : CONFIG.timers.koboldFortress;
+    const seconds = raidSeconds(art, m.ante, m.tutorialMode);
     /** @param {number} side */
     const params = (side) => ({
       defenderVillage: village, attackerArmy: m.sides[side].army, attackerResearch: m.sides[side].village.research,
@@ -202,6 +202,8 @@ export class MatchController {
     }
     this.showCards(cards, () => this.view.battle({
       params: params(PLAYER), title: name, ante: m.ante, playerId: SP.playerId, color: 'blau',
+      // erster Raid mit Tutorial «normal»: Hinweise von Knirps (60 s statt 45 s)
+      tutorial: art === 'lager' && m.ante === 1 && m.tutorialMode === 'normal',
       onDone: (/** @type {any} */ s) => {
         if (this.phaseKey !== key) return;
         this.record(s);

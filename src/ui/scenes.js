@@ -29,6 +29,8 @@ export class SceneManager {
     this.view = { width: 0, height: 0, scale: 1, pixelRatio: 1 };
     /** @type {{tick: () => void} | null} läuft unabhängig von der Szene mit (Match-Controller) */
     this.ticker = null;
+    /** @type {import('./tutorial.js').TutorialOverlay | null} liegt über jeder Szene */
+    this.overlay = null;
   }
 
   /**
@@ -66,10 +68,20 @@ export class SceneManager {
    */
   render(ctx, alpha) {
     this.current?.render?.(ctx, alpha);
+    this.overlay?.render(ctx, this.view);
+  }
+
+  /**
+   * Ereignis für das Tutorial-Overlay (z. B. 'troopDeployed').
+   * @param {string} name
+   */
+  emit(name) {
+    this.overlay?.emit(name);
   }
 
   /** @param {import('./pointer.js').GamePointerEvent} event */
   pointer(event) {
+    if (this.overlay?.pointer(event)) return;
     this.current?.onPointer?.(event);
   }
 

@@ -4,6 +4,7 @@
  * Bau-KI + Layout-KI. Liefert die Rohdaten für tools/bot-test.mjs.
  */
 import { CONFIG } from '../../src/config.js';
+import { raidSeconds } from '../../src/core/match-phases.js';
 import { Rng } from '../../src/core/rng.js';
 import { canDeployAt, createBattle, queueDeploy, runFast } from '../../src/core/battle.js';
 import { buildKoboldVillage, koboldLoot } from '../../src/core/kobold.js';
@@ -124,7 +125,7 @@ export function runMatch({ seed, strategies, lives }) {
           village, army: side.army, research: side.village.research, mode: 'kobold',
           seed: (seed * 131 + m.ante * 17 + side.sideId * 7 + (art === 'lager' ? 0 : 3)) >>> 0,
           rng: rng[side.sideId], loot: koboldLoot(art, m.ante),
-          seconds: art === 'lager' ? CONFIG.timers.koboldCamp : CONFIG.timers.koboldFortress,
+          seconds: raidSeconds(art, m.ante, m.tutorialMode),
         });
         if (m.ante === 1 && art === 'lager') out.koboldA1.push(r.percent);
         longest = Math.max(longest, r.ticksUsed);

@@ -22,6 +22,7 @@ import { DeployController } from './battle-deploy.js';
 import { ResultCard } from './battle-result-card.js';
 import { PixelButton, UI, minTouch, pixelPanel } from './pixel-ui.js';
 import { loadPixelFont, pixelText } from './pixel-font.js';
+import { battleTarget } from './battle-tutorial.js';
 
 const UIC = CONFIG.battleUi;
 const TPS = CONFIG.battle.ticksPerSecond;
@@ -58,7 +59,11 @@ export class BattleScene {
       camera: this.renderer.camera,
       selectedType: () => (this.canAct() && this.available(this.selected) > 0 ? this.selected : null),
       canDeploy: (cx, cy) => canDeployAt(this.battle, cx, cy),
-      send: (cmd) => this.sink.deploy(cmd).ok,
+      send: (cmd) => {
+        const ok = this.sink.deploy(cmd).ok;
+        if (ok) this.scenes.emit?.('troopDeployed');
+        return ok;
+      },
     });
     this.surrenderButton = new PixelButton('Aufgeben', () => { this.confirming = true; },
       { fill: UI.redDark, light: '#e88' });
@@ -217,6 +222,11 @@ export class BattleScene {
     this.renderer.camera.onWheel(e);
   }
 
+  /** Spotlight-Ziel fürs Tutorial. @param {string} name */
+  tutorialTarget(name) {
+    return battleTarget(this, name);
+  }
+
   /** @param {import('./pointer.js').GamePointerEvent} e */
   onPointer(e) {
     const now = performance.now();
@@ -238,7 +248,7 @@ export class BattleScene {
     if (e.type === 'down' && this.phase !== 'replay') {
       const type = this.hud.cardAt(e.x, e.y);
       if (type) {
-        if (this.available(type) > 0) this.selected = type;
+        if (this.available(type) > 0) { this.selected = type; this.scenes.emit?.('troopSelected'); }
         this.cardPointer = e.id;
         return;
       }

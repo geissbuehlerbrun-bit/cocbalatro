@@ -106,9 +106,9 @@ export function aiBuild(match, sideId, strategy) {
   const rng = aiRng(m.seed, `bau-${m.ante}-${m.phase}`);
   const t = m.sides[sideId].tutorial;
   if (m.ante === 1 && m.phase === 'buildA') {
-    for (const [done, type] of [[t.kanone, 'tutorialPlace'], [t.upgrade, 'tutorialUpgrade'], [t.troops, 'tutorialTrain']]) {
-      if (!done) m = must(applyAction(m, player, { type, sideId }));
-    }
+    if (!t.kanone) m = must(applyAction(m, player, { type: 'tutorialPlaceCannon', sideId }));
+    if (!m.sides[sideId].tutorial.upgrade) m = must(applyAction(m, player, { type: 'tutorialUpgradeCannon', sideId }));
+    while (!m.sides[sideId].tutorial.troops) m = must(applyAction(m, player, { type: 'tutorialTrain', sideId }));
   }
   for (const a of planBuild(m.sides[sideId].village, m.sides[sideId].army, strategy, rng)) {
     const r = applyAction(m, player, { ...a, sideId });

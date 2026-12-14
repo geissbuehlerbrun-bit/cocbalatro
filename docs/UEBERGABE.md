@@ -1,6 +1,6 @@
 # Übergabe: So geht es weiter
 
-Stand: 2026-12-14 · Prompts 1–17 erledigt · Arbeitszweig `claude/magical-brown-1twinr`
+Stand: 2026-12-14 · Prompts 1–18 erledigt · Arbeitszweig `claude/magical-brown-1twinr`
 
 ## Für wen
 
@@ -18,7 +18,7 @@ Für alle, die mit Claude Code an Kobold-Raid weiterbauen. Claude liest zuerst
 
 ## Prüfen
 
-- `npm test` – alle Tests (muss «Alle 15 Testdateien bestanden.» melden)
+- `npm test` – alle Tests (muss «Alle 16 Testdateien bestanden.» melden)
 - `npm run check` – Konfiguration
 - `npm run layouts` – Kobold-Layouts im Zielbereich
 - `npm run bots` – 1000 Bot-Matches, schreibt `docs/balance-report.md` (~40 s)
@@ -39,6 +39,7 @@ Für alle, die mit Claude Code an Kobold-Raid weiterbauen. Claude liest zuerst
 | Kampf-Szene für echte Spiele (Eingaben nur über `inputSink`) | `src/ui/battle-*.js`, `src/ui/input-sink.js` |
 | Bauphase (Änderungen nur über `actionSink.apply`) | `src/ui/build-*.js`, `src/ui/panels/`, `src/ui/action-sink.js` |
 | Einzelspieler-Match: Dirigent, KI-Seite, Hintergrund-Kämpfe, Speichern | `src/ui/match-*.js`, `src/ui/battle-jobs.js` |
+| Tutorial-Overlay (Spotlight, Erzähler Knirps, Pfeil; Schritte als Daten) | `src/ui/tutorial.js`, `src/ui/tutorial-steps.js`, `src/ui/*-tutorial.js` |
 | Titel, Optionen, Zwischenkarten, Match-Ende, Einstellungen | `src/ui/title-scene.js`, `src/ui/match-*-scene.js`, `src/ui/settings-scene.js` |
 | Debug-Szenen und Galerie | `src/ui/` |
 

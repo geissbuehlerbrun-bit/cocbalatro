@@ -37,7 +37,8 @@ import { autoTutorial } from './match-tutorial.js';
  * @property {number} pvpStarsTotal
  * @property {number} pvpPercentTotal
  * @property {HistoryEntry[]} history
- * @property {{kanone: boolean, upgrade: boolean, troops: boolean, kanoneId: number | null}} tutorial
+ * @property {{kanone: boolean, upgrade: boolean, troops: boolean, trained?: number, kanoneId: number | null}} tutorial
+ *   trained = bisher gratis ausgebildete Tutorial-Truppen
  */
 
 /**
@@ -80,15 +81,31 @@ export function ticksFor(seconds) {
 }
 
 /**
+ * Kampfdauer eines Kobold-Raids in Sekunden. Der allererste Raid (Ante 1,
+ * Lager) dauert im Tutorial «normal» länger, damit die Hinweise keine Zeit
+ * kosten (für alle Spieler gleich).
+ * @param {'lager' | 'festung'} art
+ * @param {number} ante
+ * @param {string} [tutorialMode]
+ * @returns {number}
+ */
+export function raidSeconds(art, ante, tutorialMode) {
+  const t = CONFIG.timers;
+  if (art === 'festung') return t.koboldFortress;
+  return ante === 1 && tutorialMode === 'normal' ? t.raidLagerTutorial : t.koboldCamp;
+}
+
+/**
  * Dauer einer Phase in Sekunden (SPEC 2). Ante 1: Bauphase A = 90 s.
  * @param {Phase} phase
  * @param {number} ante
+ * @param {string} [tutorialMode]
  * @returns {number}
  */
-export function phaseSeconds(phase, ante) {
+export function phaseSeconds(phase, ante, tutorialMode) {
   const t = CONFIG.timers;
   switch (phase) {
-    case 'raidLager': return t.koboldCamp;
+    case 'raidLager': return raidSeconds('lager', ante, tutorialMode);
     case 'buildA': return ante === 1 ? t.buildAFirstAnte : t.buildA;
     case 'raidFestung': return t.koboldFortress;
     case 'buildB': return t.buildB;
@@ -150,7 +167,7 @@ export function enterPhase(m, phase, startTick, events) {
   if (phase === 'finished') {
     m.phaseEndsAtTick = null;
   } else {
-    m.phaseEndsAtTick = startTick + ticksFor(phaseSeconds(phase, m.ante));
+    m.phaseEndsAtTick = startTick + ticksFor(phaseSeconds(phase, m.ante, m.tutorialMode));
   }
   for (const side of m.sides) {
     side.ready = {};

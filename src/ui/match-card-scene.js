@@ -50,6 +50,8 @@ export class MatchCardScene {
   }
 
   tick() {
+    // Knirps erklärt gerade etwas: Karte bleibt stehen
+    if (this.scenes.overlay?.active) { this.at = Math.max(this.at, performance.now() - CONFIG.singlePlayer.cardMs + 800); return; }
     if (performance.now() - this.at >= CONFIG.singlePlayer.cardMs) this.finish();
   }
 

@@ -125,6 +125,14 @@ export class ArmyPanel {
    * @param {CanvasRenderingContext2D} ctx
    * @param {{width: number, height: number, scale: number}} view
    */
+  /** Bildschirm-Rechteck einer Truppenkarte (Tutorial-Spotlight). @param {string} type */
+  cardRect(type) {
+    const i = this.troops.indexOf(type);
+    if (i < 0) return null;
+    const r = this.row;
+    return { x: r.cardX(i), y: r.area.y, w: r.cardW, h: r.area.h };
+  }
+
   render(ctx, view) {
     this.update(performance.now());
     const t = minTouch(view);

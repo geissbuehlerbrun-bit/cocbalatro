@@ -21,11 +21,16 @@ export class SettingsScene {
     this.toggles = ROWS.map((r) => new PixelButton('', () => toggleSetting(r.key)));
     this.devButton = new PixelButton('', () => setDevMode(this.store, !devMode(this.store)));
     this.backButton = new PixelButton('Zurück', () => scenes.go('title'), { fill: '#5a4a3a', light: '#9a8a7a' });
+    this.resetButton = new PixelButton('Tutorial-Hinweise zurücksetzen', () => {
+      scenes.overlay?.resetHints();
+      this.resetAt = performance.now();
+    }, { fill: '#8a5a2b', light: '#c08a4a' });
+    this.resetAt = -1e9;
   }
 
   /** @param {import('./pointer.js').GamePointerEvent} e */
   onPointer(e) {
-    for (const b of [...this.toggles, this.backButton]) if (b.handle(e)) return;
+    for (const b of [...this.toggles, this.resetButton, this.backButton]) if (b.handle(e)) return;
     if (devMode(this.store)) this.devButton.handle(e);
   }
 
@@ -58,6 +63,12 @@ export class SettingsScene {
     };
     ROWS.forEach((r, i) => row(this.toggles[i], SETTINGS[r.key], r.label, r.hint, i));
     if (dev) row(this.devButton, true, 'Entwicklermodus', 'Sandbox im Titel (5x aufs Logo tippen)', ROWS.length);
+    const ry = 50 + rowH * n + 10 + t / 2 + 12;
+    this.resetButton.place(width / 2, ry, Math.min(w, 300), t);
+    this.resetButton.render(ctx);
+    const ok = performance.now() - this.resetAt < 2000;
+    pixelText(ctx, ok ? 'Knirps erklärt wieder alles beim ersten Mal.' : 'Erstes PvP, Blutmond, Niederlage, Rathaus 2',
+      width / 2, ry + t / 2 + 10, { size: 6, align: 'center', color: ok ? UI.green : UI.dim });
     this.backButton.place(width / 2, height - t / 2 - 16, 160, t);
     this.backButton.render(ctx);
   }

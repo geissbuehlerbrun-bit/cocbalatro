@@ -17,7 +17,7 @@ import {
   rollKoboldLayouts, sideOfPlayer, startNextAnte, ticksFor, phaseSeconds,
 } from './match-phases.js';
 import { fillMissingPvp, fillMissingRaids, reject } from './match-results.js';
-import { tutorialPlace, tutorialTrain, tutorialUpgrade } from './match-tutorial.js';
+import { tutorialPlaceCannon, tutorialTrain, tutorialUpgradeCannon } from './match-tutorial.js';
 import { arrange, createStartVillage, move, placeNew, upgrade, upgradeAllWalls } from './village.js';
 
 export { submitRaidResult, submitPvpResult, pvpLoser, matchWinner } from './match-results.js';
@@ -78,7 +78,7 @@ export function createMatch({ seed, mode = '1v1', lives = CONFIG.match.lives.def
       sideId, players: ids, lives,
       village: createStartVillage(), army: createStartArmy(),
       ready: {}, pvpStarsTotal: 0, pvpPercentTotal: 0, history: [],
-      tutorial: { kanone: false, upgrade: false, troops: false, kanoneId: null },
+      tutorial: { kanone: false, upgrade: false, troops: false, trained: 0, kanoneId: null },
     })),
     koboldLayouts: rollKoboldLayouts(seed, 1),
     pendingResults: {},
@@ -207,8 +207,8 @@ export function applyBuildAction(side, a) {
       side.army = d.army;
       return { ok: true };
     }
-    case 'tutorialPlace': return tutorialPlace(/** @type {Side} */ (side), a.x ?? null, a.y ?? null);
-    case 'tutorialUpgrade': return tutorialUpgrade(/** @type {Side} */ (side));
+    case 'tutorialPlaceCannon': return tutorialPlaceCannon(/** @type {Side} */ (side), a.x ?? null, a.y ?? null);
+    case 'tutorialUpgradeCannon': return tutorialUpgradeCannon(/** @type {Side} */ (side));
     case 'tutorialTrain': return tutorialTrain(/** @type {Side} */ (side));
     default: return { ok: false, reason: `Unbekannte Aktion «${a.type}».` };
   }
@@ -224,7 +224,9 @@ export function applyBuildAction(side, a) {
  * Aktionen: placeNew {building, x, y} · move {id, x, y} ·
  * upgrade {id, gold, energy} · upgradeAllWalls {currency} ·
  * train {troop, count} · dismiss {troop, count} · research {troop} ·
- * tutorialPlace {x, y} · tutorialUpgrade · tutorialTrain (nur Ante 1, Bauphase A).
+ * tutorialPlaceCannon {x, y} · tutorialUpgradeCannon · tutorialTrain (je 1 Gratis-Truppe,
+ * insgesamt CONFIG.tutorial.freeTroops) – nur Ante 1, Bauphase A, je einmal pro
+ * Seite; im 2vs2 zählt der Spieler, der zuerst tippt.
  * @param {Match} match
  * @param {number} playerId
  * @param {{type: string, sideId: number} & Record<string, any>} action

@@ -81,7 +81,6 @@ export function drawBuildHud(s, ctx, view, now) {
   s.doneButton.visible = p.wallTool && !p.held;
   s.doneButton.place(view.width / 2, s.buttons.top - t / 2 - 6, 160, t);
   s.doneButton.render(ctx);
-  s.tutorial.render(ctx, view);
   s.menuButton.visible = Boolean(s.onMenu) && !p.active;
   s.menuButton.place(view.width - 34, view.height * 0.42, 60, t * 0.8);
   s.menuButton.render(ctx);
@@ -135,4 +134,22 @@ export function selectTiles(c, x, y, size) {
   c.fill();
   c.stroke();
   c.restore();
+}
+
+/**
+ * «Menü» im Match: nachfragen, dann verlassen (Stand ist nach jeder Phase
+ * gespeichert).
+ * @param {import('./build-scene.js').BuildScene} s
+ */
+export function askMenu(s) {
+  const leave = s.onMenu;
+  if (!leave) return;
+  s.dialog.show({
+    title: 'Zum Menü?',
+    lines: ['Das Match wird gespeichert.', 'Du kannst es später fortsetzen.'],
+    buttons: [
+      { label: 'Zum Menü', onPress: () => { s.dialog.close(); leave(); }, fill: UI.redDark },
+      { label: 'Weiterspielen', onPress: () => s.dialog.close() },
+    ],
+  });
 }

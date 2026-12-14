@@ -5,7 +5,7 @@
 import { CONFIG } from '../config.js';
 import { applyIncome, incomeAfterRaid, lootForKobold, trotzBonus } from './economy.js';
 import {
-  RAID_PHASES, cloneMatch, enterPhase,
+  RAID_PHASES, cloneMatch, enterPhase, raidSeconds,
 } from './match-phases.js';
 
 /** @typedef {import('./match-phases.js').Match} Match */
@@ -127,7 +127,7 @@ export function fillMissingRaids(m, events) {
  * @param {Match} m
  */
 function emptyResult(m) {
-  const seconds = m.phase === 'raidLager' ? CONFIG.timers.koboldCamp
+  const seconds = m.phase === 'raidLager' ? raidSeconds('lager', m.ante, m.tutorialMode)
     : m.phase === 'raidFestung' ? CONFIG.timers.koboldFortress : CONFIG.timers.pvp;
   return { stars: 0, percent: 0, ticksUsed: seconds * CONFIG.battle.ticksPerSecond, loot: { gold: 0, energy: 0 } };
 }

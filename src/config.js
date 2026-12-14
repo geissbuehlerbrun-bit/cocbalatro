@@ -80,6 +80,7 @@ export const CONFIG = deepFreeze({
   // SPEC 2 – Ablauf einer Ante (Sekunden)
   timers: {
     koboldCamp: 45,
+    raidLagerTutorial: 60, // allererster Raid (Ante 1, Lager) im Tutorial «normal», für alle gleich
     buildA: 60,
     buildAFirstAnte: 90,
     koboldFortress: 60,
@@ -412,6 +413,17 @@ export const CONFIG = deepFreeze({
 
   // Einzelspieler gegen die KI (Prompt 17): KI-Verhalten und Ablauf,
   // keine SPEC-Zahlen (die Phasen-Timer stehen oben unter timers)
+  // Tutorial-Overlay (Prompt 18): nur Darstellung
+  tutorialUi: {
+    dim: 0.62, // Abdunkelung ausserhalb des Spotlights
+    holePad: 4, // Rand ums Ziel
+    minShowMs: 350, // so lange mindestens sichtbar, bevor Tippen weiterschaltet
+    fadeMs: 200,
+    arrowPixel: 3,
+    knirpsPixel: 3,
+    bubbleWidth: 300,
+  },
+
   singlePlayer: {
     playerId: 1,
     aiId: 2,
