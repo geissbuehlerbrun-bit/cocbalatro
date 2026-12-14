@@ -1,0 +1,12 @@
+{
+  "name": "Kobold-Raid",
+  "short_name": "Kobold-Raid",
+  "lang": "de-CH",
+  "start_url": ".",
+  "scope": ".",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#1a1410",
+  "theme_color": "#1a1410",
+  "icons": []
+}

@@ -1,0 +1,67 @@
+/**
+ * Einstiegspunkt von Kobold-Raid.
+ * Richtet Canvas, Eingabe, Szenen und die Spielschleife ein.
+ *
+ * Spielschleife: Logik-Ticks mit fester Rate (CONFIG.battle.ticksPerSecond)
+ * nach dem Akkumulator-Muster; gezeichnet wird bei jeder Bildwiederholung
+ * mit einem Interpolationsfaktor alpha (0..1) zwischen zwei Ticks.
+ */
+import { CONFIG } from './config.js';
+import { CanvasView } from './render/canvas.js';
+import { attachPointerInput } from './ui/pointer.js';
+import { SceneManager } from './ui/scenes.js';
+import { TitleScene } from './ui/title-scene.js';
+import { SandboxScene } from './ui/sandbox-scene.js';
+
+const TICK_MS = 1000 / CONFIG.battle.ticksPerSecond;
+
+/**
+ * Startet das Spiel.
+ */
+function boot() {
+  const canvas = /** @type {HTMLCanvasElement} */ (document.getElementById('game'));
+  const canvasView = new CanvasView(canvas);
+  const scenes = new SceneManager();
+
+  scenes.view = canvasView.view;
+  canvasView.resizeListeners.push((view) => { scenes.view = view; });
+
+  attachPointerInput(canvas, (cx, cy) => canvasView.toGame(cx, cy), (e) => scenes.pointer(e));
+
+  scenes.add('title', new TitleScene(scenes));
+  scenes.add('sandbox', new SandboxScene(scenes));
+  scenes.go('title');
+
+  startLoop(canvasView, scenes);
+}
+
+/**
+ * Feste Logikrate, freie Zeichenrate.
+ * @param {CanvasView} canvasView
+ * @param {SceneManager} scenes
+ */
+function startLoop(canvasView, scenes) {
+  let lastTime = performance.now();
+  let accumulator = 0;
+
+  /** @param {number} now */
+  function frame(now) {
+    const delta = Math.min(now - lastTime, CONFIG.view.maxFrameMs);
+    lastTime = now;
+    accumulator += delta;
+
+    while (accumulator >= TICK_MS) {
+      scenes.tick();
+      accumulator -= TICK_MS;
+    }
+
+    const alpha = accumulator / TICK_MS;
+    canvasView.beginFrame();
+    scenes.render(canvasView.ctx, alpha);
+    requestAnimationFrame(frame);
+  }
+
+  requestAnimationFrame(frame);
+}
+
+boot();

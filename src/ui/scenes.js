@@ -1,0 +1,71 @@
+/**
+ * Einfacher Szenen-Manager.
+ *
+ * Eine Szene ist ein Objekt mit (alle optional):
+ *   enter(params), exit(), tick(), render(ctx, alpha), onPointer(event)
+ * Szenen bekommen beim Registrieren den Manager als `scenes` und die
+ * aktuelle Ansicht über `scenes.view`.
+ */
+
+/**
+ * @typedef {object} Scene
+ * @property {(params?: object) => void} [enter]
+ * @property {() => void} [exit]
+ * @property {() => void} [tick]
+ * @property {(ctx: CanvasRenderingContext2D, alpha: number) => void} [render]
+ * @property {(event: import('./pointer.js').GamePointerEvent) => void} [onPointer]
+ */
+
+export class SceneManager {
+  constructor() {
+    /** @type {Map<string, Scene>} */
+    this.registry = new Map();
+    /** @type {Scene | null} */
+    this.current = null;
+    /** @type {string} */
+    this.currentName = '';
+    /** @type {import('../render/canvas.js').View} */
+    this.view = { width: 0, height: 0, scale: 1, pixelRatio: 1 };
+  }
+
+  /**
+   * Meldet eine Szene unter einem Namen an.
+   * @param {string} name
+   * @param {Scene} scene
+   */
+  add(name, scene) {
+    this.registry.set(name, scene);
+  }
+
+  /**
+   * Wechselt zur Szene `name`.
+   * @param {string} name
+   * @param {object} [params]
+   */
+  go(name, params = {}) {
+    const next = this.registry.get(name);
+    if (!next) throw new Error(`Unbekannte Szene: ${name}`);
+    this.current?.exit?.();
+    this.current = next;
+    this.currentName = name;
+    next.enter?.(params);
+  }
+
+  /** Ein Logik-Tick der aktiven Szene. */
+  tick() {
+    this.current?.tick?.();
+  }
+
+  /**
+   * @param {CanvasRenderingContext2D} ctx
+   * @param {number} alpha Interpolationsfaktor 0..1 zwischen zwei Ticks
+   */
+  render(ctx, alpha) {
+    this.current?.render?.(ctx, alpha);
+  }
+
+  /** @param {import('./pointer.js').GamePointerEvent} event */
+  pointer(event) {
+    this.current?.onPointer?.(event);
+  }
+}

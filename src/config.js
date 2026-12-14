@@ -1,0 +1,352 @@
+/**
+ * Alle Spielzahlen von Kobold-Raid. Quelle: docs/SPEC.md (einzige Wahrheit).
+ * Kein anderer Code darf Spielzahlen fest einbauen.
+ *
+ * Hinweis Determinismus: Reichweiten, Tempi und Radien stehen hier in Feldern
+ * bzw. Feldern/s wie in der SPEC (teils mit Komma). src/core rechnet sie beim
+ * Laden in Ganzzahlen um (Tausendstel-Felder, HP/Schaden ×100, siehe
+ * CONFIG.battle). Prozent-Faktoren stehen schon als ganze Prozent hier.
+ * Zeitintervalle im Kampf stehen in Ticks (10 Ticks = 1 s).
+ */
+
+/**
+ * Friert ein Objekt rekursiv ein.
+ * @template T
+ * @param {T} obj
+ * @returns {Readonly<T>}
+ */
+function deepFreeze(obj) {
+  for (const value of Object.values(obj)) {
+    if (value && typeof value === 'object') deepFreeze(value);
+  }
+  return Object.freeze(obj);
+}
+
+/**
+ * Gebäude mit allen Pflichtfeldern; nicht angegebene Felder bekommen
+ * neutrale Standardwerte.
+ * @param {object} fields
+ * @returns {object}
+ */
+function building(fields) {
+  return {
+    dps: 0,
+    attackInterval: 0,
+    range: 0,
+    minRange: 0,
+    hitsGround: false,
+    hitsAir: false,
+    splashRadius: 0,
+    coneDeg: 0,
+    hidden: false,
+    revealRange: 0,
+    countsForPercent: true,
+    ...fields,
+  };
+}
+
+/**
+ * Truppe mit allen Pflichtfeldern; Standardwerte für Selteneres.
+ * @param {object} fields
+ * @returns {object}
+ */
+function troop(fields) {
+  return { air: false, splashRadius: 0, trainable: true, ...fields };
+}
+
+export const CONFIG = deepFreeze({
+  // Darstellung (keine SPEC-Zahlen, technische Werte)
+  view: {
+    designHeight: 360, // logische Höhe in Spielkoordinaten
+    maxPixelRatio: 2,
+    maxFrameMs: 250, // längere Pausen werden gekappt (keine Tick-Lawine)
+  },
+
+  // SPEC 2 – Ablauf einer Ante (Sekunden)
+  timers: {
+    koboldCamp: 45,
+    buildA: 60,
+    buildAFirstAnte: 90,
+    koboldFortress: 60,
+    buildB: 75,
+    lock: 3,
+    pvp: 90,
+    result: 10,
+  },
+
+  // SPEC 1, 2, 3, 10 – Match, Leben, Blutmond, Trotz-Bonus
+  match: {
+    lives: { default: 3, min: 1, max: 5 },
+    modes: ['1vs1', '2vs2'],
+    tutorialOptions: ['normal', 'kurz'],
+    bloodMoonFromAnte: 4,
+    lifeLoss: {
+      normal: { loser: 1, draw: 0 },
+      bloodMoon: { loser: 2, draw: 1 },
+    },
+    defianceBonus: { goldPerAnte: 150, energyPerAnte: 100 },
+  },
+
+  // SPEC 3 – Ressourcen
+  economy: {
+    start: { gold: 300, energy: 200 },
+    baseIncomePerRaid: { gold: 100, energy: 75 },
+    koboldLoot: {
+      camp: { gold: 400, energy: 250 },
+      fortress: { gold: 700, energy: 400 },
+    },
+    // Index 0 = Ante 1; letzter Wert gilt ab Ante 5. In Prozent.
+    lootFactorPctByAnte: [100, 150, 225, 340, 500],
+    storage: {
+      base: { gold: 1000, energy: 800 },
+    },
+    pvpLoot: 0,
+  },
+
+  // SPEC 4 – Truppen (attackInterval in Ticks, range/speed in Feldern)
+  troops: {
+    krieger: troop({ id: 'krieger', name: 'Krieger', slots: 1, hp: 120, dps: 14,
+      attackInterval: 10, range: 0.6, speed: 2.0, target: 'any', cost: 25, kaserneLevel: 1 }),
+    bogenschuetze: troop({ id: 'bogenschuetze', name: 'Bogenschütze', slots: 1, hp: 55, dps: 12,
+      attackInterval: 10, range: 3.5, speed: 2.0, target: 'any', cost: 25, kaserneLevel: 1 }),
+    pluenderer: troop({ id: 'pluenderer', name: 'Plünderer', slots: 1, hp: 60, dps: 10,
+      attackInterval: 10, range: 0.6, speed: 3.0, target: 'resource', cost: 20, kaserneLevel: 2,
+      multiplierVsResource: 2 }),
+    sprengmeister: troop({ id: 'sprengmeister', name: 'Sprengmeister', slots: 2, hp: 60, dps: 0,
+      attackInterval: 0, range: 0.6, speed: 3.0, target: 'wall', cost: 40, kaserneLevel: 2,
+      splashRadius: 1.5, oneShot: true, wallDamage: 400, buildingDamage: 60 }),
+    schildtraeger: troop({ id: 'schildtraeger', name: 'Schildträger', slots: 5, hp: 800, dps: 22,
+      attackInterval: 15, range: 0.6, speed: 1.2, target: 'defense', cost: 100, kaserneLevel: 3 }),
+    katapult: troop({ id: 'katapult', name: 'Katapult', slots: 3, hp: 120, dps: 30,
+      attackInterval: 25, range: 8, speed: 0.8, target: 'any', cost: 90, kaserneLevel: 3,
+      splashRadius: 1, shootsOverWalls: true }),
+    magier: troop({ id: 'magier', name: 'Magier', slots: 4, hp: 110, dps: 42,
+      attackInterval: 15, range: 3, speed: 1.6, target: 'any', cost: 100, kaserneLevel: 4,
+      splashRadius: 1 }),
+    bombenballon: troop({ id: 'bombenballon', name: 'Bombenballon', slots: 4, hp: 320, dps: 50,
+      attackInterval: 20, range: 0.6, speed: 1.0, target: 'defense', cost: 120, kaserneLevel: 4,
+      air: true, splashRadius: 1 }),
+    heiler: troop({ id: 'heiler', name: 'Heiler', slots: 5, hp: 300, dps: 0,
+      attackInterval: 5, range: 4, speed: 1.5, target: 'follow', cost: 110, kaserneLevel: 5,
+      air: true, healPerSecond: 30, healRadius: 2, healsAir: false, healsHealers: false }),
+    greif: troop({ id: 'greif', name: 'Greif', slots: 6, hp: 500, dps: 45,
+      attackInterval: 10, range: 1.0, speed: 2.0, target: 'any', cost: 150, kaserneLevel: 5,
+      air: true }),
+    steingolem: troop({ id: 'steingolem', name: 'Steingolem', slots: 12, hp: 2400, dps: 25,
+      attackInterval: 20, range: 0.6, speed: 0.8, target: 'defense', cost: 220, kaserneLevel: 6,
+      splitInto: { troop: 'miniGolem', count: 2 } }),
+    // Entsteht nur beim Tod eines Steingolems. Reichweite nennt die SPEC
+    // nicht; übernommen vom Steingolem (Nahkampf 0.6).
+    miniGolem: troop({ id: 'miniGolem', name: 'Mini-Golem', slots: 0, hp: 400, dps: 10,
+      attackInterval: 10, range: 0.6, speed: 1.2, target: 'defense', cost: 0, kaserneLevel: 0,
+      trainable: false }),
+  },
+
+  // SPEC 4 – Forschung im Labor (Kosten in Energie)
+  research: {
+    costByLevel: { 2: 100, 3: 200, 4: 350, 5: 550 },
+    bonusPctPerLevel: 15, // auf HP und Schaden
+    maxLevel: 5, // zusätzlich begrenzt durch Labor-Stufe
+  },
+
+  // SPEC 5 – Gebäude (cost = Baukosten in Gold; attackInterval in Ticks)
+  buildings: {
+    // Verteidigungen
+    kanone: building({ id: 'kanone', name: 'Kanone', category: 'defense', size: 3, hp: 420,
+      dps: 40, attackInterval: 8, range: 7, hitsGround: true, cost: 120, maxLevel: 5 }),
+    bogenturm: building({ id: 'bogenturm', name: 'Bogenturm', category: 'defense', size: 3, hp: 380,
+      dps: 22, attackInterval: 5, range: 9, hitsGround: true, hitsAir: true, cost: 130, maxLevel: 5 }),
+    moerser: building({ id: 'moerser', name: 'Mörser', category: 'defense', size: 3, hp: 450,
+      dps: 16, attackInterval: 30, range: 11, minRange: 4, hitsGround: true, splashRadius: 1.5,
+      cost: 180, maxLevel: 5 }),
+    luftabwehr: building({ id: 'luftabwehr', name: 'Luftabwehr', category: 'defense', size: 3, hp: 500,
+      dps: 80, attackInterval: 10, range: 10, hitsAir: true, cost: 120, maxLevel: 5 }),
+    flammenwerfer: building({ id: 'flammenwerfer', name: 'Flammenwerfer', category: 'defense', size: 2,
+      hp: 450, dps: 35, attackInterval: 2, range: 4, hitsGround: true, coneDeg: 60, cost: 160, maxLevel: 5 }),
+    blitzturm: building({ id: 'blitzturm', name: 'Blitzturm', category: 'defense', size: 2, hp: 400,
+      dps: 45, attackInterval: 6, range: 6, hitsGround: true, hitsAir: true, hidden: true,
+      revealRange: 6, cost: 220, maxLevel: 5 }),
+    ballista: building({ id: 'ballista', name: 'Ballista', category: 'defense', size: 3, hp: 500,
+      dps: 60, attackInterval: 30, range: 12, hitsGround: true, cost: 220, maxLevel: 5 }),
+
+    // Mauer und Fallen (zählen nicht für %). maxLevel der Fallen: SPEC nennt
+    // kein eigenes Maximum, vorläufig 5 wie Verteidigungen.
+    mauer: building({ id: 'mauer', name: 'Mauer', category: 'wall', size: 1, hp: 300,
+      hpByLevel: [300, 360, 430, 520, 620], cost: 5, maxLevel: 5, countsForPercent: false }),
+    bombe: building({ id: 'bombe', name: 'Bombe', category: 'trap', size: 1, hp: 0, hitsGround: true,
+      triggerRadius: 1, delayTicks: 5, damage: 60, splashRadius: 1.5, cost: 30, maxLevel: 5,
+      countsForPercent: false }),
+    federfalle: building({ id: 'federfalle', name: 'Federfalle', category: 'trap', size: 1, hp: 0,
+      hitsGround: true, triggerRadius: 0, effectRadius: 1, maxSlotsRemoved: 5, cost: 60, maxLevel: 5,
+      countsForPercent: false }),
+    luftmine: building({ id: 'luftmine', name: 'Luftmine', category: 'trap', size: 1, hp: 0,
+      hitsAir: true, triggerRadius: 1.5, damage: 250, cost: 50, maxLevel: 5, countsForPercent: false }),
+
+    // Hauptgebäude (Upgrade-Kosten in CONFIG.upgrades.special)
+    rathaus: building({ id: 'rathaus', name: 'Rathaus', category: 'main', size: 4, hp: 1500,
+      hpPerLevel: 400, cost: 0, maxLevel: 5 }),
+    kaserne: building({ id: 'kaserne', name: 'Kaserne', category: 'main', size: 3, hp: 500,
+      cost: 0, maxLevel: 6 }),
+    armeelager: building({ id: 'armeelager', name: 'Armeelager', category: 'main', size: 4, hp: 600,
+      capacity: 20, capacityPerLevel: 10, cost: 0, maxLevel: 6 }),
+    labor: building({ id: 'labor', name: 'Labor', category: 'main', size: 3, hp: 500,
+      cost: 250, maxLevel: 5 }),
+
+    // Wirtschaft. maxLevel: SPEC nennt kein eigenes Maximum, vorläufig 5.
+    goldmine: building({ id: 'goldmine', name: 'Goldmine', category: 'economy', size: 2, hp: 350,
+      producesGold: 80, producesGoldPerLevel: 40, cost: 250, maxLevel: 5 }),
+    energiegenerator: building({ id: 'energiegenerator', name: 'Energiegenerator', category: 'economy',
+      size: 2, hp: 350, producesEnergy: 60, producesEnergyPerLevel: 30, cost: 250, maxLevel: 5 }),
+    goldlager: building({ id: 'goldlager', name: 'Goldlager', category: 'economy', size: 3, hp: 500,
+      storesGold: 1000, storesGoldPerLevel: 500, cost: 150, maxLevel: 5 }),
+    energiespeicher: building({ id: 'energiespeicher', name: 'Energiespeicher', category: 'economy',
+      size: 3, hp: 500, storesEnergy: 800, storesEnergyPerLevel: 400, cost: 150, maxLevel: 5 }),
+  },
+
+  // SPEC 5 – Upgrade-Regeln
+  upgrades: {
+    maxLevelAboveTownHall: 1, // max. Stufe = min(Rathaus + 1, eigenes Max.)
+    costFactorPct: 75, // Kosten = Baukosten × 0.75 × (Zielstufe − 1), gerundet
+    bonusPctPerLevel: 20, // +20 % HP und Schaden bzw. Produktion
+    payWith: ['gold', 'energy', 'mixed'],
+    excludedFromGeneralRule: ['rathaus', 'kaserne', 'armeelager', 'labor'],
+    special: {
+      // Kosten für Zielstufe 2, 3, … der Reihe nach
+      rathaus: { costsGold: [500, 900, 1400, 2000], payWith: ['gold'] },
+      kaserne: { costs: [150, 300, 500, 800, 1100], hpBonusPctPerLevel: 20 },
+      armeelager: { costs: [150, 300, 500, 800, 1100], hpBonusPctPerLevel: 20 },
+      labor: { costs: [300, 500, 800, 1100], hpBonusPctPerLevel: 20 },
+    },
+  },
+
+  // SPEC 5 – Limits pro Rathaus-Stufe [RH1, RH2, RH3, RH4, RH5]
+  limits: {
+    kanone: [2, 2, 3, 3, 4],
+    bogenturm: [1, 2, 2, 3, 3],
+    moerser: [0, 1, 1, 2, 2],
+    luftabwehr: [0, 1, 1, 2, 2],
+    flammenwerfer: [0, 0, 1, 1, 2],
+    blitzturm: [0, 0, 0, 1, 2],
+    ballista: [0, 0, 0, 1, 1],
+    bombe: [2, 3, 4, 5, 6],
+    federfalle: [0, 1, 2, 2, 3],
+    luftmine: [0, 1, 1, 2, 3],
+    mauer: [15, 30, 45, 60, 75],
+    goldmine: [1, 1, 2, 2, 3],
+    energiegenerator: [1, 1, 2, 2, 3],
+    goldlager: [1, 1, 2, 2, 3],
+    energiespeicher: [1, 1, 2, 2, 3],
+    labor: [0, 1, 1, 1, 1],
+    kaserne: [1, 1, 1, 1, 1],
+    armeelager: [1, 1, 1, 1, 1],
+    rathaus: [1, 1, 1, 1, 1],
+  },
+
+  // SPEC 5 – Kaserne schaltet Truppen frei
+  kaserneUnlocks: {
+    1: ['krieger', 'bogenschuetze'],
+    2: ['pluenderer', 'sprengmeister'],
+    3: ['schildtraeger', 'katapult'],
+    4: ['magier', 'bombenballon'],
+    5: ['heiler', 'greif'],
+    6: ['steingolem'],
+  },
+
+  // SPEC 3, 5 – Startdorf, Startarmee, Startressourcen
+  start: {
+    village: [
+      { id: 'rathaus', level: 1, count: 1, position: 'center' },
+      { id: 'kaserne', level: 1, count: 1 },
+      { id: 'armeelager', level: 1, count: 1 },
+      { id: 'mauer', level: 1, count: 8 },
+    ],
+    army: { krieger: 10, bogenschuetze: 6 },
+    resources: { gold: 300, energy: 200 },
+  },
+
+  // SPEC 8 – Tutorial (Bauphase A in Ante 1)
+  tutorial: {
+    freeBuilding: 'kanone',
+    freeUpgradeToLevel: 2,
+    freeTroops: { krieger: 3 },
+  },
+
+  // SPEC 7 – Kobold-Dörfer
+  kobold: {
+    layoutsPerType: 4,
+    maxBuildingLevel: 5, // Gebäudestufe = Ante-Nr., höchstens 5
+    levelBonusPct: 20,
+    buildingHp: { goldlager: 400, energiespeicher: 400, huette: 200 },
+    loot: { townHallPct: 20, storagesPct: 80 },
+    camp: {
+      townHallHp: 1000,
+      buildings: { kanone: 1, bogenturm: 1, mauer: 10, goldlager: 2, energiespeicher: 1, huette: 3 },
+      targetPercent: [60, 80],
+      extraDefensePerAnteFrom: 2, // je Ante +1, abwechselnd:
+      extraDefenseCycle: ['bogenturm', 'kanone'],
+    },
+    fortress: {
+      townHallHp: 1500,
+      buildings: {
+        kanone: 2, bogenturm: 1, moerser: 1, luftabwehr: 1, bombe: 2, mauer: 20,
+        goldlager: 3, energiespeicher: 2, huette: 4,
+      },
+      wallRing: true, // geschlossener Ring um Rathaus und Lager
+      targetPercent: [25, 40],
+      // Zusätzlich ab dieser Ante (kumulativ, gilt auch in späteren Antes)
+      additionsFromAnte: {
+        2: { flammenwerfer: 1, federfalle: 1 },
+        3: { blitzturm: 1, luftmine: 1, moerser: 1 },
+        4: { ballista: 1 },
+        5: { blitzturm: 1 },
+      },
+    },
+  },
+
+  // SPEC 9 – Kampfregeln
+  battle: {
+    villageSize: 26,
+    border: 2,
+    fieldSize: 30,
+    ticksPerSecond: 10,
+    positionScale: 1000, // Positionen in Tausendstel-Feldern
+    hpScale: 100, // HP und Schaden intern ×100
+    deployClearance: 2,
+    deployHoldPerSecond: 5,
+    spawnDelayTicks: 5,
+    pathDirections: 8,
+    detourFactor: 3,
+    stars: { percentStar: 50, fullPercent: 100 },
+  },
+
+  // SPEC 6, 11 – Anzeige und Bedienung
+  visuals: {
+    wallCrackPct: 50,
+    wallCrumblePct: 25,
+    pingSeconds: 3,
+  },
+
+  // SPEC 12 – Netzwerk und Determinismus
+  net: {
+    lockstepDelayTicks: 5,
+    maxWaitTicks: 10,
+    reconnectSeconds: 60,
+    roomCodeLength: 4,
+    rng: 'mulberry32',
+  },
+
+  // SPEC 13 – Balancing-Zielwerte (für Bot-Tests in tools/)
+  balance: {
+    campStartArmyPercent: [60, 80],
+    pvpAveragePercent: [40, 60],
+    pvpThreeStarMaxPct: 15,
+    drawMaxPct: 5,
+    maxTroopShareOfSlotsPct: 40,
+    minTroopUsagePctFromAnte3: 15,
+    botWinRatePct: [35, 65],
+    comebackWinRateMinPct: 30,
+    matchMinutesAt3Lives: [14, 20],
+    combatValuePerEnergy: [1.35, 1.65],
+    combatValuePerGold: [0.9, 1.15],
+  },
+});

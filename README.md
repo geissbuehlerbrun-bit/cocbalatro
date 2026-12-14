@@ -1,2 +1,59 @@
-# cocbalatro
-cocbalatro – mein neues Spiel
+# Kobold-Raid
+
+Multiplayer-Strategiespiel fürs Handy im Querformat (Clash of Clans + Balatro-Ablauf).
+Reines JavaScript, HTML5 Canvas, kein Build-Schritt.
+
+- Regeln und Zahlen: [docs/SPEC.md](docs/SPEC.md)
+- Regeln für die Entwicklung: [CLAUDE.md](CLAUDE.md)
+
+## Lokal starten
+
+Das Spiel nutzt ES-Module, deshalb muss es über einen kleinen Webserver laufen
+(Doppelklick auf `index.html` funktioniert **nicht**).
+
+**Variante A – Node.js** (im Projektordner):
+
+```bash
+npx serve .
+```
+
+Dann im Browser `http://localhost:3000` öffnen.
+
+**Variante B – VS Code:** Erweiterung «Live Server» installieren, `index.html`
+öffnen und unten rechts auf «Go Live» klicken (öffnet `http://127.0.0.1:5500`).
+
+## Auf dem Handy testen (gleiches WLAN)
+
+1. Computer und Handy im selben WLAN.
+2. IP-Adresse des Computers herausfinden:
+   - Windows: `ipconfig` → «IPv4-Adresse», z. B. `192.168.1.23`
+   - macOS: `ipconfig getifaddr en0`
+   - Linux: `hostname -I`
+3. Auf dem Handy im Browser `http://192.168.1.23:3000` öffnen
+   (bei Live Server Port `5500`).
+4. Handy quer halten. Im Hochformat erscheint «Bitte Handy drehen».
+
+Falls die Seite nicht lädt: Die Firewall des Computers muss den Port erlauben.
+`npx serve .` zeigt die Netzwerk-Adresse beim Start meist selbst an.
+
+## Prüfen
+
+```bash
+npm run check
+```
+
+Prüft `src/config.js` (Pflichtfelder, Limits, keine negativen Zahlen) und gibt
+«OK» oder eine Fehlerliste aus.
+
+## Ordner
+
+| Ordner | Inhalt |
+|---|---|
+| `src/core` | deterministische Spiellogik (kein DOM, kein Zufall, keine Gleitkommazahlen) |
+| `src/render` | Zeichnen |
+| `src/ui` | Bedienung und Szenen |
+| `src/net` | Netzwerk (Firebase) |
+| `src/audio` | Sound |
+| `data` | Layouts |
+| `tools` | Node-Skripte |
+| `docs` | Dokumentation |
