@@ -9,17 +9,17 @@
  * Atmosphäre (Vignette und Dunst am Bildrand).
  */
 import { CONFIG } from '../config.js';
-import { FP } from '../core/fixed.js';
 import { BORDER } from '../core/grid.js';
 import { buildingStats } from '../core/village-stats.js';
 import { Camera } from './camera.js';
 import { GroundLayer } from './ground.js';
 import { applyCamera, depthKey, fieldToIso, screenToWorld, sortByDepth, worldToScreen } from './iso.js';
 import { SpriteCache, makeCanvas } from './sprites.js';
-import { AIR_HEIGHT, drawTroopFn, troopRadius } from './placeholders.js';
 import { BuildingArtist } from './building-renderer.js';
 import { artHeight } from './buildings/index.js';
-import { LAYER, collectShots, collectTrapFx, drawEffects } from './battle-fx.js';
+import { LAYER, collectTrapFx } from './battle-fx.js';
+import { TroopArtist } from './troops/troop-artist.js';
+import { FxDirector } from './fx/director.js';
 import { battleItems, scanRecent, villageItems } from './scene-items.js';
 
 const BACKGROUND = '#1f2a16';
@@ -38,6 +38,9 @@ export class SceneRenderer {
     this.ground = new GroundLayer(seed);
     this.sprites = new SpriteCache();
     this.artist = new BuildingArtist(this.sprites);
+    this.troops = new TroopArtist();
+    this.fx = new FxDirector();
+    this.dt = 0;
     /** letzte Richtung der drehbaren Aufbauten je Gebäude */
     /** @type {Map<number, number>} */
     this.dirs = new Map();
@@ -62,6 +65,7 @@ export class SceneRenderer {
     const dt = Math.min(100, now - this.lastFrame);
     this.lastFrame = now;
     this.time = now;
+    this.dt = dt;
     if (dt > 0) this.fps += (1000 / dt - this.fps) * 0.05;
     this.camera.update(dt);
   }
@@ -71,8 +75,9 @@ export class SceneRenderer {
    * @param {CanvasRenderingContext2D} ctx
    * @param {(ctx: CanvasRenderingContext2D) => void} drawWorld
    * @param {boolean} [ground] Spielfeld-Boden zeichnen (Galerie: nein)
+   * @param {{x: number, y: number}} [shake] Bildschirmwackeln in Pixeln
    */
-  withWorld(ctx, drawWorld, ground = true) {
+  withWorld(ctx, drawWorld, ground = true, shake = { x: 0, y: 0 }) {
     const cam = this.camera;
     const v = cam.viewport;
     ctx.save();
@@ -82,6 +87,7 @@ export class SceneRenderer {
     ctx.fillStyle = BACKGROUND;
     ctx.fillRect(v.x, v.y, v.w, v.h);
     ctx.save();
+    if (shake.x || shake.y) ctx.translate(shake.x, shake.y);
     applyCamera(ctx, cam);
     ctx.imageSmoothingEnabled = false;
     if (ground) this.ground.draw(ctx, cam.zoom);
@@ -99,29 +105,33 @@ export class SceneRenderer {
    * @param {Map<number, {x: number, y: number}>} prev Truppen-Positionen vor dem letzten Tick
    * @param {number} alpha 0..1
    * @param {{redZone?: boolean, extra?: (ctx: CanvasRenderingContext2D) => void,
-   *   team?: import('./palette.js').TeamColor}} [opts] team = Bannerfarbe des Verteidigers
+   *   team?: import('./palette.js').TeamColor, attacker?: 'blau'|'rot',
+   *   players?: number[]}} [opts] team = Bannerfarbe des Verteidigers, attacker = Farbe der
+   *   Angreifer-Seite, players = 2vs2: Spieler-IDs der Angreifer (erster hell, zweiter dunkel)
    */
   renderBattle(ctx, battle, prev, alpha, opts = {}) {
+    const now = battle.tick + alpha;
+    const style = teamStyle(opts.attacker ?? 'blau', opts.players);
+    const { infos, views } = this.troops.collect(battle, prev, alpha, this.time, this.fx);
+    this.fx.sync(battle, this.time, infos);
+    this.fx.update(this.dt, now);
+    const hpBar = this.hpBar.bind(this);
     this.withWorld(ctx, (c) => {
       if (opts.redZone !== false && !battle.ended) this.ground.drawRedZone(c, battle.grid.deployMask(), this.time);
       opts.extra?.(c);
+      this.fx.drawGround(c, battle, now, style.colorOf);
       /** @type {import('./battle-fx.js').DrawEntry[]} */
       const list = [];
-      /** @type {Map<number, {x: number, y: number, air: boolean}>} */
-      const pos = new Map();
-      for (const t of battle.troops) {
-        if (t.state === 'removed' || t.state === 'dead') continue;
-        const p = prev.get(t.id) ?? t;
-        const fx = (p.x + (t.x - p.x) * alpha) / FP;
-        const fy = (p.y + (t.y - p.y) * alpha) / FP;
-        pos.set(t.id, { x: fx, y: fy, air: t.air });
-        const hp = t.hp100 < t.maxHp100 ? t.hp100 / t.maxHp100 : undefined;
-        list.push({ depth: depthKey(fx, fy) + (t.air ? 0.5 : 0), layer: LAYER.troop,
-          draw: () => this.troop(c, t.type, fx, fy, t.air, hp, t.state === 'spawning') });
+      for (const v of views) {
+        list.push({ depth: depthKey(v.info.x, v.info.y) + (v.info.air ? 0.5 : 0), layer: LAYER.troop,
+          draw: () => this.troops.draw(c, v, style, hpBar) });
       }
-      const now = battle.tick + alpha;
+      for (const d of this.fx.dying) {
+        list.push({ depth: depthKey(d.info.x, d.info.y), layer: LAYER.troop,
+          draw: () => this.troops.drawDying(c, d, this.time, style) });
+      }
       const recent = scanRecent(battle, 30);
-      const items = battleItems(battle, now, recent, pos, this.dirs, this.time, opts.team);
+      const items = battleItems(battle, now, recent, infos, this.dirs, this.time, opts.team);
       /** @type {DrawBuilding[]} */
       const drawn = [];
       for (const it of items) {
@@ -131,11 +141,11 @@ export class SceneRenderer {
         list.push({ depth: depthKey(it.x, it.y, it.size), layer: LAYER.building, draw: () => this.building(c, item) });
       }
       this.lastItems = drawn;
-      collectShots(battle, alpha, pos, list, c);
       collectTrapFx(battle, now, recent.traps, list, c);
       for (const entry of sortByDepth(list)) entry.draw();
-      drawEffects(c, battle);
-    });
+      for (const f of this.fx.flings) this.troops.drawFling(c, f, this.time, style);
+      this.fx.drawTop(c, now);
+    }, true, this.fx.shakeOffset(this.time));
   }
 
   /**
@@ -247,29 +257,6 @@ export class SceneRenderer {
   }
 
   /**
-   * Truppe: Schatten am Boden, Kugel (Sprite), Lebensbalken.
-   * @param {CanvasRenderingContext2D} ctx
-   * @param {string} type @param {number} fx @param {number} fy @param {boolean} air
-   * @param {number | undefined} hpFrac
-   * @param {boolean} spawning
-   */
-  troop(ctx, type, fx, fy, air, hpFrac, spawning) {
-    const r = troopRadius(type);
-    const ground = fieldToIso(fx, fy);
-    ctx.fillStyle = air ? 'rgba(20, 12, 4, 0.22)' : 'rgba(20, 12, 4, 0.35)';
-    ctx.beginPath();
-    ctx.ellipse(ground.x + 1, ground.y + 1, r + 1, (r + 1) / 2, 0, 0, Math.PI * 2);
-    ctx.fill();
-    const lift = air ? AIR_HEIGHT : r;
-    const size = 2 * r + 2;
-    if (spawning) ctx.globalAlpha = 0.5;
-    this.sprites.drawSprite(ctx, `truppe_${type}`, drawTroopFn(type), size, size,
-      ground.x, ground.y - lift, this.camera.zoom, size / 2, size / 2);
-    ctx.globalAlpha = 1;
-    if (hpFrac !== undefined) this.hpBar(ctx, ground.x, ground.y - lift - r - 3, 2 * r + 2, hpFrac);
-  }
-
-  /**
    * @param {CanvasRenderingContext2D} ctx
    * @param {number} cx Mitte @param {number} y @param {number} w @param {number} f 0..1
    */
@@ -312,4 +299,20 @@ export class SceneRenderer {
     ctx.drawImage(this.atmosphere.canvas, v.x, v.y, v.w, v.h);
     ctx.restore();
   }
+}
+
+/**
+ * Farben der Angreifer: Seitenfarbe und (2vs2) heller/dunkler Ring je Spieler.
+ * @param {'blau'|'rot'} color @param {number[]} [players]
+ * @returns {import('./troops/troop-artist.js').TeamStyle}
+ */
+export function teamStyle(color, players) {
+  return {
+    colorOf: () => color,
+    ringOf: (team) => {
+      if (!players || players.length < 2) return null;
+      const i = players.indexOf(team);
+      return i < 0 ? null : i === 0 ? 'hell' : 'dunkel';
+    },
+  };
 }

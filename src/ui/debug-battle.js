@@ -21,7 +21,8 @@ import { queueSimpleAttack } from '../core/kobold-bot.js';
 import { KOBOLD_LAYOUTS } from '../../data/kobold-layouts.js';
 import { SceneRenderer } from '../render/scene-renderer.js';
 import { screenToWorld } from '../render/iso.js';
-import { TROOP_COLORS } from '../render/placeholders.js';
+import { SETTINGS, toggleSetting } from './settings.js';
+import { TROOP_ART } from '../render/troops/index.js';
 
 const PLAYER_ID = 1;
 /** Auswahl «Dorf»: Testdorf (PvP) oder Kobold-Art. */
@@ -62,7 +63,16 @@ export class DebugBattleScene {
       new Button('Neu', () => this.start()),
       new Button('Aufgeben', () => surrender(this.battle, PLAYER_ID)),
       new Button('Replay', () => this.startReplay()),
+      new Button('', () => toggleSetting('shake')),
+      new Button('', () => toggleSetting('numbers')),
+      new Button('', () => { this.twoVsTwo = !this.twoVsTwo; }),
+      new Button('', () => { this.attackerColor = this.attackerColor === 'blau' ? 'rot' : 'blau'; }),
     ];
+    /** 2vs2-Test: Absetzen wechselt zwischen Spieler 1 (heller Ring) und 2 (dunkler Ring). */
+    this.twoVsTwo = false;
+    this.deployCount = 0;
+    /** @type {'blau'|'rot'} */
+    this.attackerColor = 'blau';
     this.villageChoice = 0;
     this.layoutIndex = 0;
     this.ante = 1;
@@ -77,6 +87,7 @@ export class DebugBattleScene {
     this.types = Object.keys(TEST_ARMY.troops);
     this.selected = 0;
     this.renderer = new SceneRenderer(7);
+    this.renderer.fx.options = SETTINGS;
     this.cameraReady = false;
     this.renderer.camera.onTap = (px, py) => this.deployAt(px, py);
     // Langes Drücken: Info-Blase (Name, Stufe, HP) zum Gebäude
@@ -170,9 +181,11 @@ export class DebugBattleScene {
     const cx = Math.floor(f.x);
     const cy = Math.floor(f.y);
     if (cx < 0 || cy < 0 || cx >= FIELD_SIZE || cy >= FIELD_SIZE) return;
+    const playerId = this.twoVsTwo ? PLAYER_ID + (this.deployCount % 2) : PLAYER_ID;
     const r = queueDeploy(this.battle, {
-      playerId: PLAYER_ID, type: this.types[this.selected], cellX: cx, cellY: cy, tick: this.battle.tick,
+      playerId, type: this.types[this.selected], cellX: cx, cellY: cy, tick: this.battle.tick,
     });
+    if (r.ok) this.deployCount += 1;
     this.message = r.ok ? `${CONFIG.troops[this.types[this.selected]].name} kommt auf Feld ${cx}/${cy} …` : r.reason;
   }
 
@@ -208,7 +221,9 @@ export class DebugBattleScene {
     ctx.fillRect(0, 0, width, height);
     this.updateViewport();
     this.renderer.frame();
-    this.renderer.renderBattle(ctx, this.battle, this.prev, alpha);
+    this.renderer.renderBattle(ctx, this.battle, this.prev, alpha, {
+      attacker: this.attackerColor, players: this.twoVsTwo ? [PLAYER_ID, PLAYER_ID + 1] : undefined,
+    });
     this.drawTopBar(ctx);
     this.drawTroopBar(ctx);
     this.drawPanel(ctx);
@@ -244,14 +259,17 @@ export class DebugBattleScene {
       const x = 8 + i * w;
       ctx.fillStyle = i === this.selected ? THEME.accent : THEME.backgroundLight;
       ctx.fillRect(x + 1, y, w - 2, BAR - 8);
-      ctx.fillStyle = TROOP_COLORS[type];
+      const art = TROOP_ART[type];
+      const scale = Math.min(1, 22 / (art.box.ay * (art.scale ?? 1) * 0.8));
+      ctx.save();
       ctx.beginPath();
-      ctx.arc(x + w / 2, y + 10, 5, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.rect(x + 1, y, w - 2, BAR - 8);
+      ctx.clip();
+      this.renderer.troops.icon(ctx, type, this.battle.research[type] ?? 1, this.attackerColor, x + w / 2, y + 25, scale);
+      ctx.restore();
       ctx.fillStyle = i === this.selected ? '#1a1410' : THEME.text;
       ctx.font = `10px ${THEME.font}`;
       ctx.textAlign = 'center';
-      ctx.fillText(CONFIG.troops[type].name.slice(0, 7), x + w / 2, y + 23);
       ctx.fillText(`×${this.battle.reserve[type] ?? 0}`, x + w / 2, y + 33);
     });
   }
@@ -263,7 +281,10 @@ export class DebugBattleScene {
     const w = Math.min(140, width - left - 10);
     const cx = left + w / 2;
     const half = (w - 4) / 2;
+    const toggles = [`Wackeln: ${SETTINGS.shake ? 'an' : 'aus'}`, `Zahlen: ${SETTINGS.numbers ? 'an' : 'aus'}`,
+      `2vs2: ${this.twoVsTwo ? 'an' : 'aus'}`, `Seite: ${this.attackerColor}`];
     this.buttons.forEach((b, i) => {
+      if (i >= 4) b.label = toggles[i - 4];
       b.place(left + half / 2 + (i % 2) * (half + 4), TOP + 14 + Math.floor(i / 2) * 30, half, 26);
       b.render(ctx);
     });
@@ -277,7 +298,7 @@ export class DebugBattleScene {
     ];
     this.choiceButtons.forEach((b, i) => {
       b.label = labels[i];
-      b.place(cx, TOP + 78 + i * 30, w, 26);
+      b.place(cx, TOP + 136 + i * 27, w, 24);
       b.render(ctx);
     });
     ctx.fillStyle = THEME.text;
@@ -286,7 +307,7 @@ export class DebugBattleScene {
     ctx.textBaseline = 'top';
     const words = this.message.split(' ');
     let line = '';
-    let y = TOP + 70 + this.choiceButtons.length * 30;
+    let y = TOP + 126 + this.choiceButtons.length * 27;
     for (const word of words) {
       if (ctx.measureText(`${line} ${word}`).width > width - left - 10 && line) {
         ctx.fillText(line, left, y);

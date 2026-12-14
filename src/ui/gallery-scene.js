@@ -4,6 +4,8 @@
  * Zum Prüfen des Looks. Verschieben/Zoomen wie im Kampf-Test, langes Drücken
  * zeigt die Info-Blase. Drehbare Aufbauten drehen sich, Geschütze schiessen
  * zum Schein (Rückstoss, Rauch), Lager laufen durch alle Füllstände.
+ * Prompt 14: rechts alle Truppen in allen 5 Stufen (laufend im Kreis),
+ * darunter die Effekt-Bühne; «Effekte» spielt alle Effekte nacheinander ab.
  */
 import { Button } from './button.js';
 import { THEME } from '../render/theme.js';
@@ -14,6 +16,10 @@ import { depthKey, fieldToIso, sortByDepth } from '../render/iso.js';
 import { ART } from '../render/buildings/index.js';
 import { drawTrapFx } from '../render/buildings/traps.js';
 import { wallArms, wallDamage } from '../render/scene-items.js';
+import { teamStyle } from '../render/scene-renderer.js';
+import { SETTINGS } from './settings.js';
+import { TROOP_MODES, TroopShowcase } from './gallery-troops.js';
+import { FxStage } from './gallery-fx.js';
 
 const TOP = 30;
 /** Spaltenabstand und Abstand links für die Zeilennamen (Welt-Pixel). */
@@ -52,11 +58,17 @@ export class GalleryScene {
       new Button('', () => { this.damage = (this.damage + 1) % DAMAGE.length; }),
       new Button('', () => { this.team = (this.team + 1) % TEAMS.length; }),
       new Button('', () => { this.wallLevel = (this.wallLevel % 5) + 1; this.layout(); }),
+      new Button('', () => { this.troopMode = (this.troopMode + 1) % TROOP_MODES.length; }),
+      new Button('', () => { this.ring = !this.ring; }),
+      new Button('Effekte', () => this.playEffects()),
     ];
+    this.troopMode = 0;
+    this.ring = false;
     this.renderer = new SceneRenderer(3);
     const cam = this.renderer.camera;
     cam.onLongPress = (px, py) => this.renderer.showInfoAt(px, py);
     cam.onDoubleTap = () => {};
+    this.renderer.fx.options = SETTINGS;
     this.cameraReady = false;
     this.layout();
   }
@@ -119,12 +131,30 @@ export class GalleryScene {
     for (let x = rx + 5; x < rx + 9; x++) put(x, ry + 3, x % 2 ? 4 : 3);
     const all = [...this.walls.keys()].map((key) => key.split(',').map(Number));
     const xs = all.map(([x, y2]) => fieldToIso(x, y2));
+    // Truppen rechts neben den Gebäuden, darunter die Effekt-Bühne
+    const tx = Math.max(maxX, ...xs.map((p) => p.x + 40)) + 80;
+    this.showcase = new TroopShowcase(tx, 30);
+    this.labels.push(...this.showcase.labels);
+    const sy = this.showcase.bounds.y1 + 70;
+    this.stage = new FxStage(tx + 280, sy + 20);
+    this.labels.push({ text: 'Effekt-Bühne: Knopf «Effekte» oben rechts', x: tx, y: sy - 30, big: true });
     this.bounds = {
       x0: Math.min(0, ...xs.map((p) => p.x - 40)), y0: 0,
-      x1: Math.max(maxX, ...xs.map((p) => p.x + 40)),
-      y1: Math.max(...xs.map((p) => p.y + 40)),
+      x1: Math.max(this.showcase.bounds.x1, tx + 760),
+      y1: Math.max(sy + 380, ...xs.map((p) => p.y + 40)),
     };
     this.renderer.camera.bounds = this.bounds;
+  }
+
+  /** Kamera zur Effekt-Bühne und alle Effekte nacheinander abspielen. */
+  playEffects() {
+    const cam = this.renderer.camera;
+    const c = this.stage.center();
+    cam.zoom = 1.3;
+    cam.x = c.x;
+    cam.y = c.y;
+    cam.clamp();
+    this.stage.play(this.renderer.time);
   }
 
   enter() {
@@ -163,8 +193,12 @@ export class GalleryScene {
     const t = r.time;
     const dmg = DAMAGE[this.damage];
     const team = TEAMS[this.team];
+    this.stage.update(t, SETTINGS);
+    const style = teamStyle(team);
+    const alpha = this.stage.playing ? ((t - this.stage.t0) / 100) % 1 : 0;
     r.withWorld(ctx, (c) => {
       this.drawFloor(c);
+      this.stage.drawFloor(c);
       /** @type {any[]} */
       const items = [];
       /** @type {Array<{depth: number, layer: number, draw: () => void}>} */
@@ -202,7 +236,10 @@ export class GalleryScene {
       r.lastItems = items;
       for (const e of sortByDepth(list)) e.draw();
       this.drawLabels(c);
-    }, false);
+      this.showcase.draw(c, r.troops, t, TROOP_MODES[this.troopMode], team, this.ring);
+      this.stage.draw(c, r, style, alpha);
+    }, false, r.fx.shakeOffset(t));
+    if (this.stage.label) this.drawCaption(ctx, this.stage.label);
     this.drawTopBar(ctx, width, dmg.label, team);
   }
 
@@ -254,6 +291,24 @@ export class GalleryScene {
   }
 
   /**
+   * Bildunterschrift der Effekt-Vorführung (Bildschirm-Koordinaten).
+   * @param {CanvasRenderingContext2D} ctx @param {string} text
+   */
+  drawCaption(ctx, text) {
+    const v = this.renderer.camera.viewport;
+    ctx.font = `bold 14px ${THEME.font}`;
+    const w = ctx.measureText(text).width + 20;
+    const x = Math.round(v.x + v.w / 2 - w / 2);
+    const y = Math.round(v.y + v.h - 34);
+    ctx.fillStyle = 'rgba(30, 18, 8, 0.85)';
+    ctx.fillRect(x, y, w, 24);
+    ctx.fillStyle = '#ffe9b8';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, x + w / 2, y + 12);
+  }
+
+  /**
    * @param {CanvasRenderingContext2D} ctx @param {number} width
    * @param {string} dmgLabel @param {string} team
    */
@@ -265,18 +320,20 @@ export class GalleryScene {
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillText('Galerie', 10, TOP / 2);
-    const labels = ['Zurück', `Schaden: ${dmgLabel}`, `Banner: ${team}`, `Mauer St. ${this.wallLevel}`];
-    const w = [70, 130, 110, 100];
-    let x = width - 8;
+    const labels = ['Zurück', `Schaden: ${dmgLabel}`, `Banner: ${team}`, `Mauer ${this.wallLevel}`,
+      `Truppen: ${TROOP_MODES[this.troopMode]}`, `Ring: ${this.ring ? 'an' : 'aus'}`, 'Effekte'];
+    const w = [58, 112, 86, 64, 122, 70, 66];
+    let x = width - 6;
     for (let i = this.buttons.length - 1; i >= 0; i--) {
       x -= w[i];
       this.buttons[i].label = labels[i];
-      this.buttons[i].place(x + w[i] / 2, TOP / 2, w[i] - 6, TOP - 6);
+      this.buttons[i].place(x + w[i] / 2, TOP / 2, w[i] - 4, TOP - 6);
       this.buttons[i].render(ctx);
     }
+    const v = this.renderer.camera.viewport;
     ctx.font = `11px ${THEME.font}`;
     ctx.fillStyle = THEME.textDim;
     ctx.textAlign = 'left';
-    ctx.fillText(`${Math.round(this.renderer.fps)} FPS`, 80, TOP / 2);
+    ctx.fillText(`${Math.round(this.renderer.fps)} FPS`, v.x + 6, v.y + v.h - 10);
   }
 }

@@ -58,6 +58,8 @@ npm run bots      # Bot-Test: 1000 Matches Round-Robin → docs/balance-report.m
 | `src/core` | deterministische Spiellogik (kein DOM, kein Zufall, keine Gleitkommazahlen) |
 | `src/render` | Zeichnen (Iso-Ansicht, Kamera, Boden, Effekte) |
 | `src/render/buildings` | Pixel-Art aller Gebäude, eine Datei pro Gruppe (Galerie: Sandbox → «Galerie») |
+| `src/render/troops` | Pixel-Art aller 12 Truppen: Puppen-Rig, 8 Richtungen (5 gezeichnet, 3 gespiegelt), idle/laufen/angreifen/sterben, 5 Forschungsstufen |
+| `src/render/fx` | Geschosse, Partikel (max. 400), Explosionen, Portal, Federfalle; liest nur `battle.events` |
 | `src/ui` | Bedienung und Szenen |
 | `src/net` | Netzwerk (Firebase) |
 | `src/audio` | Sound |
