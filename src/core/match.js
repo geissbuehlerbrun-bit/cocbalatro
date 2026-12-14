@@ -18,7 +18,7 @@ import {
 } from './match-phases.js';
 import { fillMissingPvp, fillMissingRaids, reject } from './match-results.js';
 import { tutorialPlace, tutorialTrain, tutorialUpgrade } from './match-tutorial.js';
-import { createStartVillage, move, placeNew, upgrade, upgradeAllWalls } from './village.js';
+import { arrange, createStartVillage, move, placeNew, upgrade, upgradeAllWalls } from './village.js';
 
 export { submitRaidResult, submitPvpResult, pvpLoser, matchWinner } from './match-results.js';
 export { PHASE_ORDER, rollKoboldLayouts, sideOfPlayer, ticksFor, phaseSeconds };
@@ -184,17 +184,19 @@ export function setReady(match, playerId, ready) {
 }
 
 /**
- * Führt eine Bau-Aktion auf dem Dorf/der Armee der Seite aus (verändert side).
- * @param {Side} side
+ * Führt eine Bau-Aktion auf dem Dorf/der Armee der Seite aus (verändert
+ * side). Auch von der Bau-KI benutzt, damit sie genau dieselben Regeln prüft.
+ * @param {{village: any, army: any, tutorial?: any}} side
  * @param {any} a Aktion
  * @returns {{ok: true} | {ok: false, reason: string}}
  */
-function runAction(side, a) {
+export function applyBuildAction(side, a) {
   /** @type {any} */
   let r;
   switch (a.type) {
     case 'placeNew': r = placeNew(side.village, a.building, a.x ?? null, a.y ?? null); break;
     case 'move': r = move(side.village, a.id, a.x, a.y); break;
+    case 'arrange': r = arrange(side.village, a.positions); break;
     case 'upgrade': r = upgrade(side.village, a.id, a.gold ?? 0, a.energy ?? 0); break;
     case 'upgradeAllWalls': r = upgradeAllWalls(side.village, a.currency); break;
     case 'research': r = research(side.village, a.troop); break;
@@ -205,9 +207,9 @@ function runAction(side, a) {
       side.army = d.army;
       return { ok: true };
     }
-    case 'tutorialPlace': return tutorialPlace(side, a.x ?? null, a.y ?? null);
-    case 'tutorialUpgrade': return tutorialUpgrade(side);
-    case 'tutorialTrain': return tutorialTrain(side);
+    case 'tutorialPlace': return tutorialPlace(/** @type {Side} */ (side), a.x ?? null, a.y ?? null);
+    case 'tutorialUpgrade': return tutorialUpgrade(/** @type {Side} */ (side));
+    case 'tutorialTrain': return tutorialTrain(/** @type {Side} */ (side));
     default: return { ok: false, reason: `Unbekannte Aktion «${a.type}».` };
   }
   if (!r.ok) return r;
@@ -239,7 +241,7 @@ export function applyAction(match, playerId, action) {
   }
   const m = cloneMatch(match);
   const target = m.sides[side.sideId];
-  const r = runAction(target, action);
+  const r = applyBuildAction(target, action);
   if (!r.ok) return reject(match, r.reason);
   /** @type {MatchEvent[]} */
   const events = [{ type: 'action', playerId, sideId: side.sideId, action: { ...action } }];

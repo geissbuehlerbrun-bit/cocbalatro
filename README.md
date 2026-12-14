@@ -48,6 +48,7 @@ Prüft `src/config.js` (Pflichtfelder, Limits, keine negativen Zahlen) und gibt
 ```bash
 npm test          # alle tools/test-*.mjs
 npm run layouts   # Kobold-Layouts prüfen + Bot-Angriff (Tabelle Layout → %)
+npm run bots      # Bot-Test: 1000 Matches Round-Robin → docs/balance-report.md
 ```
 
 ## Ordner

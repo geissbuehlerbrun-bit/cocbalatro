@@ -14,7 +14,7 @@ import {
 } from './village-base.js';
 
 export {
-  canPlace, countOf, limitsFor, maxLevelFor, storageCap, highestLevelOf, findBuilding,
+  canPlace, countOf, limitsFor, maxLevelFor, storageCap, highestLevelOf, findBuilding, occupancy, insideGrid,
   GRID_SIZE, VILLAGE_VERSION,
 } from './village-base.js';
 export { upgradeCost, upgrade, upgradeAllWalls, upgradePrice } from './village-upgrades.js';
@@ -120,6 +120,39 @@ export function move(village, id, x, y) {
   const target = /** @type {import('./village-base.js').Building} */ (findBuilding(next, id));
   target.x = x;
   target.y = y;
+  return { ok: true, village: next };
+}
+
+/**
+ * Stellt mehrere Gebäude auf einmal um (Layout speichern, Layout-KI).
+ * Nicht genannte Gebäude bleiben, wo sie sind. Das Ergebnis muss als Ganzes
+ * gültig sein: alles im Raster, keine Überlappung.
+ * @param {Village} village
+ * @param {Array<{id: number, x: number, y: number}>} positions
+ * @returns {{ok: true, village: Village} | Failure}
+ */
+export function arrange(village, positions) {
+  if (!Array.isArray(positions)) return fail('Ungültiges Layout.');
+  const next = cloneVillage(village);
+  const seen = new Set();
+  for (const p of positions) {
+    const b = findBuilding(next, p.id);
+    if (!b) return fail('Gebäude nicht gefunden.');
+    if (seen.has(p.id)) return fail('Gebäude doppelt im Layout.');
+    seen.add(p.id);
+    b.x = p.x;
+    b.y = p.y;
+  }
+  const grid = new Array(GRID_SIZE * GRID_SIZE).fill(0);
+  for (const b of next.buildings) {
+    if (b.x === null || b.y === null) continue;
+    const size = CONFIG.buildings[b.type].size;
+    if (!insideGrid(b.x, b.y, size)) return fail(`${CONFIG.buildings[b.type].name} passt hier nicht aufs Feld.`);
+    if (!areaFree(grid, b.x, b.y, size)) return fail('Im Layout überlappen sich Gebäude.');
+    for (let dy = 0; dy < size; dy++) {
+      for (let dx = 0; dx < size; dx++) grid[(b.y + dy) * GRID_SIZE + b.x + dx] = b.id;
+    }
+  }
   return { ok: true, village: next };
 }
 

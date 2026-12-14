@@ -7,6 +7,7 @@
   "scripts": {
     "check": "node tools/check-config.mjs",
     "layouts": "node tools/check-layouts.mjs",
+    "bots": "node tools/bot-test.mjs --matches 1000 --lives 3 --seed 1 --strategies alle",
     "test": "node tools/run-tests.mjs"
   }
 }
