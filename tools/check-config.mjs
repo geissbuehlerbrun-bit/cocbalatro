@@ -14,7 +14,7 @@ const BUILDING_FIELDS = [
   'cost', 'maxLevel', 'category', 'countsForPercent',
 ];
 const TROOP_TARGETS = ['any', 'defense', 'resource', 'wall', 'follow'];
-const CATEGORIES = ['defense', 'trap', 'wall', 'main', 'economy'];
+const CATEGORIES = ['defense', 'trap', 'wall', 'main', 'economy', 'other'];
 
 /** @type {string[]} */
 const errors = [];

@@ -199,7 +199,7 @@ test('Laufzeit: 200 Pfade unter 50 ms', () => {
     const k = Math.floor(i / 4) % FIELD_SIZE;
     starts.push([cellIndex(k, 0), cellIndex(29, k), cellIndex(k, 29), cellIndex(0, k)][side]);
   }
-  computePath(grid, starts[0], TARGET_ID, MELEE); // aufwärmen
+  for (const s of starts) computePath(grid, s, TARGET_ID, MELEE); // aufwärmen (JIT)
   const t0 = performance.now();
   let found = 0;
   for (const s of starts) if (computePath(grid, s, TARGET_ID, MELEE).path) found += 1;

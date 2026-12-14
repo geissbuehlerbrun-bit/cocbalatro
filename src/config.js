@@ -119,7 +119,7 @@ export const CONFIG = deepFreeze({
       attackInterval: 15, range: 0.6, speed: 1.2, target: 'defense', cost: 100, kaserneLevel: 3 }),
     katapult: troop({ id: 'katapult', name: 'Katapult', slots: 3, hp: 120, dps: 30,
       attackInterval: 25, range: 8, speed: 0.8, target: 'any', cost: 90, kaserneLevel: 3,
-      splashRadius: 1, shootsOverWalls: true }),
+      splashRadius: 1, shootsOverWalls: true, projectileTicks: 10 }), // Flugzeit 1 s
     magier: troop({ id: 'magier', name: 'Magier', slots: 4, hp: 110, dps: 42,
       attackInterval: 15, range: 3, speed: 1.6, target: 'any', cost: 100, kaserneLevel: 4,
       splashRadius: 1 }),
@@ -128,13 +128,14 @@ export const CONFIG = deepFreeze({
       air: true, splashRadius: 1 }),
     heiler: troop({ id: 'heiler', name: 'Heiler', slots: 5, hp: 300, dps: 0,
       attackInterval: 5, range: 4, speed: 1.5, target: 'follow', cost: 110, kaserneLevel: 5,
-      air: true, healPerSecond: 30, healRadius: 2, healsAir: false, healsHealers: false }),
+      air: true, healPerSecond: 30, healRadius: 2, healsAir: false, healsHealers: false,
+      followDistance: 2 }), // bleibt 2 Felder hinter der Bodentruppe
     greif: troop({ id: 'greif', name: 'Greif', slots: 6, hp: 500, dps: 45,
       attackInterval: 10, range: 1.0, speed: 2.0, target: 'any', cost: 150, kaserneLevel: 5,
       air: true }),
     steingolem: troop({ id: 'steingolem', name: 'Steingolem', slots: 12, hp: 2400, dps: 25,
       attackInterval: 20, range: 0.6, speed: 0.8, target: 'defense', cost: 220, kaserneLevel: 6,
-      splitInto: { troop: 'miniGolem', count: 2 } }),
+      splitInto: { troop: 'miniGolem', count: 2, offset: 0.5 } }), // ±0.5 Feld versetzt
     // Entsteht nur beim Tod eines Steingolems. Reichweite nennt die SPEC
     // nicht; übernommen vom Steingolem (Nahkampf 0.6).
     miniGolem: troop({ id: 'miniGolem', name: 'Mini-Golem', slots: 0, hp: 400, dps: 10,
@@ -201,6 +202,10 @@ export const CONFIG = deepFreeze({
       storesGold: 1000, storesGoldPerLevel: 500, cost: 150, maxLevel: 5 }),
     energiespeicher: building({ id: 'energiespeicher', name: 'Energiespeicher', category: 'economy',
       size: 3, hp: 500, storesEnergy: 800, storesEnergyPerLevel: 400, cost: 150, maxLevel: 5 }),
+
+    // SPEC 7 – nur in Kobold-Dörfern. Grösse nennt die SPEC nicht; vorläufig 2×2.
+    huette: building({ id: 'huette', name: 'Hütte', category: 'other', size: 2, hp: 200,
+      cost: 0, maxLevel: 5 }),
   },
 
   // SPEC 5 – Upgrade-Regeln
@@ -240,6 +245,7 @@ export const CONFIG = deepFreeze({
     kaserne: [1, 1, 1, 1, 1],
     armeelager: [1, 1, 1, 1, 1],
     rathaus: [1, 1, 1, 1, 1],
+    huette: [0, 0, 0, 0, 0], // nur Kobolde
   },
 
   // SPEC 5 – Kaserne schaltet Truppen frei
