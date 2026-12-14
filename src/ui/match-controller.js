@@ -336,7 +336,7 @@ export class MatchController {
       pvpStars: me.pvpStarsTotal,
       aiStars: m.sides[AI].pvpStarsTotal,
       lives: [me.lives, m.sides[AI].lives],
-      bestTroop: best ? CONFIG.troops[best[0]].name : '–',
+      bestTroop: best ? CONFIG.troops[best[0]]?.name ?? best[0] : '–',
       longestSeconds: Math.ceil(this.stats.longestTicks / CONFIG.battle.ticksPerSecond),
       difficulty: SP.difficulties[this.options.difficulty].label,
       options: this.options,
