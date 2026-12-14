@@ -1,0 +1,119 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "rooms": {
+      "$code": {
+        ".validate": "$code.matches(/^[ABCDEFGHJKLMNPQRSTUVWXYZ]{4}$/)",
+        ".read": "auth != null && (!data.exists() || data.child('meta/createdAt').val() < now - 21600000 || (data.child('players/' + auth.uid).exists() && data.child('meta/createdAt').val() > now - 21600000))",
+        ".write": "auth != null && (!data.exists() || data.child('meta/createdAt').val() < now - 21600000) && newData.child('meta/hostId').val() === auth.uid && newData.child('meta/createdAt').val() > now - 60000 && newData.child('players/' + auth.uid).exists()",
+        "meta": {
+          ".read": "auth != null",
+          ".write": "auth != null && data.exists() && root.child('rooms/' + $code).child('meta/createdAt').val() > now - 21600000 && (data.child('hostId').val() === auth.uid || (root.child('rooms/' + $code).child('players/' + auth.uid).exists() && root.child('rooms/' + $code).child('players/' + data.child('hostId').val() + '/connected').val() === false && newData.child('hostId').val() === auth.uid))",
+          ".validate": "newData.hasChildren(['hostId', 'mode', 'lives', 'tutorial', 'createdAt', 'state', 'seed', 'version'])",
+          "mode": {
+            ".validate": "newData.val() === '1v1' || newData.val() === '2v2'"
+          },
+          "lives": {
+            ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 5"
+          },
+          "tutorial": {
+            ".validate": "newData.val() === 'normal' || newData.val() === 'kurz'"
+          },
+          "state": {
+            ".validate": "newData.val() === 'lobby' || newData.val() === 'playing' || newData.val() === 'finished'"
+          },
+          "createdAt": {
+            ".validate": "newData.isNumber() && newData.val() <= now + 60000 && (!data.exists() || newData.val() === data.val() || data.val() < now - 21600000)"
+          },
+          "hostId": {
+            ".validate": "newData.isString()"
+          },
+          "seed": {
+            ".validate": "newData.isNumber()"
+          },
+          "version": {
+            ".validate": "newData.isNumber()"
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
+        "players": {
+          "$uid": {
+            ".write": "auth != null && $uid === auth.uid && root.child('rooms/' + $code).child('meta').exists() && root.child('rooms/' + $code).child('meta/createdAt').val() > now - 21600000 && (data.exists() || root.child('rooms/' + $code).child('meta/state').val() === 'lobby')",
+            ".validate": "newData.hasChildren(['name', 'connected', 'lastSeen'])",
+            "name": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 12"
+            },
+            "side": {
+              ".validate": "newData.val() === 0 || newData.val() === 1"
+            },
+            "slot": {
+              ".validate": "newData.val() === 0 || newData.val() === 1"
+            },
+            "connected": {
+              ".validate": "newData.isBoolean()"
+            },
+            "lastSeen": {
+              ".validate": "newData.isNumber()"
+            },
+            "color": {
+              ".validate": "newData.val() === 'blau' || newData.val() === 'rot'"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "match": {
+          ".write": "auth != null && root.child('rooms/' + $code).child('meta/hostId').val() === auth.uid && root.child('rooms/' + $code).child('meta/createdAt').val() > now - 21600000"
+        },
+        "actions": {
+          "$id": {
+            ".write": "auth != null && root.child('rooms/' + $code).child('players/' + auth.uid).exists() && root.child('rooms/' + $code).child('meta/createdAt').val() > now - 21600000 && !data.exists()",
+            ".validate": "newData.hasChildren(['uid', 'action', 'clientTs']) && newData.child('uid').val() === auth.uid"
+          }
+        },
+        "ready": {
+          "$uid": {
+            ".write": "auth != null && root.child('rooms/' + $code).child('players/' + auth.uid).exists() && root.child('rooms/' + $code).child('meta/createdAt').val() > now - 21600000 && $uid === auth.uid",
+            ".validate": "newData.isBoolean()"
+          }
+        },
+        "snapshots": {
+          "$ante": {
+            "$side": {
+              ".write": "auth != null && root.child('rooms/' + $code).child('players/' + auth.uid).exists() && root.child('rooms/' + $code).child('meta/createdAt').val() > now - 21600000 && (root.child('rooms/' + $code).child('meta/hostId').val() === auth.uid || root.child('rooms/' + $code).child('players/' + auth.uid + '/side').val() + '' === $side)"
+            }
+          }
+        },
+        "battles": {
+          "$battleKey": {
+            "inputs": {
+              "$id": {
+                ".write": "auth != null && root.child('rooms/' + $code).child('players/' + auth.uid).exists() && root.child('rooms/' + $code).child('meta/createdAt').val() > now - 21600000 && !data.exists()",
+                ".validate": "newData.hasChildren(['uid', 'type', 'cellX', 'cellY', 'tick']) && newData.child('uid').val() === auth.uid && newData.child('cellX').isNumber() && newData.child('cellY').isNumber() && newData.child('tick').isNumber()"
+              }
+            },
+            "results": {
+              "$side": {
+                ".write": "auth != null && root.child('rooms/' + $code).child('players/' + auth.uid).exists() && root.child('rooms/' + $code).child('meta/createdAt').val() > now - 21600000 && (root.child('rooms/' + $code).child('meta/hostId').val() === auth.uid || root.child('rooms/' + $code).child('players/' + auth.uid + '/side').val() + '' === $side)",
+                ".validate": "newData.hasChildren(['stars', 'percent', 'ticks', 'checksum'])"
+              }
+            }
+          }
+        },
+        "pings": {
+          "$id": {
+            ".write": "auth != null && root.child('rooms/' + $code).child('players/' + auth.uid).exists() && root.child('rooms/' + $code).child('meta/createdAt').val() > now - 21600000 && !data.exists()",
+            ".validate": "newData.hasChildren(['uid', 'cellX', 'cellY', 'kind', 'at']) && newData.child('uid').val() === auth.uid"
+          }
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    }
+  }
+}

@@ -411,8 +411,6 @@ export const CONFIG = deepFreeze({
     sandbox: { gold: 5000, energy: 5000, townHall: 3, botReadyAfterMs: 3000 },
   },
 
-  // Einzelspieler gegen die KI (Prompt 17): KI-Verhalten und Ablauf,
-  // keine SPEC-Zahlen (die Phasen-Timer stehen oben unter timers)
   // Tutorial-Overlay (Prompt 18): nur Darstellung
   tutorialUi: {
     dim: 0.62, // Abdunkelung ausserhalb des Spotlights
@@ -424,6 +422,8 @@ export const CONFIG = deepFreeze({
     bubbleWidth: 300,
   },
 
+  // Einzelspieler gegen die KI (Prompt 17): KI-Verhalten und Ablauf,
+  // keine SPEC-Zahlen (die Phasen-Timer stehen oben unter timers)
   singlePlayer: {
     playerId: 1,
     aiId: 2,
@@ -458,6 +458,16 @@ export const CONFIG = deepFreeze({
     reconnectSeconds: 60,
     roomCodeLength: 4,
     rng: 'mulberry32',
+    // Multiplayer-Unterbau (Prompt 19)
+    protocolVersion: 1, // steht in rooms/{code}/meta/version
+    codeLetters: 'ABCDEFGHJKLMNPQRSTUVWXYZ', // ohne I und O (Verwechslung mit 1 und 0)
+    roomTtlHours: 6, // danach ist ein Raum ungültig (auch in database.rules.json)
+    createTries: 20, // so viele Codes werden höchstens ausprobiert
+    nameMax: 12,
+    seatsPerSide: { '1v1': 1, '2v2': 2 },
+    sideColors: ['blau', 'rot'],
+    fakeMax: 3, // ?fake=N, höchstens so viele Bots
+    fakeJoinMs: 700, // Bots treten so lange nach dem Spieler bei
   },
 
   // SPEC 13 – Balancing-Zielwerte (für Bot-Tests in tools/)

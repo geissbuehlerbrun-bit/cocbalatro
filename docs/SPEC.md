@@ -273,6 +273,17 @@ prüft Käufe, rechnet jedes Replay nach (Prüfsumme). Verlässt der Host das
 Spiel, übernimmt der nächste. Verbindungsabbruch: 60 s Wiederverbinden; im
 Kampf zählt, was abgesetzt war; im 2vs2 spielt der Partner weiter.
 
+Räume (Firebase Realtime Database, Einrichtung: docs/FIREBASE.md): Code aus 4
+Buchstaben ohne I und O, beim Erstellen per Transaktion als frei geprüft.
+Ein Raum gilt 6 h, danach ist der Code wieder frei. Lobby: Modus 1vs1/2vs2,
+Leben 1–5, Tutorial normal/kurz; Teams Blau/Rot (2vs2: zwei Plätze pro Team),
+Wechsel per Tipp aufs andere Team, falls dort ein Platz frei ist. Beitreten nur
+in der Lobby; wer schon Mitglied war, kommt jederzeit wieder hinein. Der Host
+startet, sobald alle Plätze besetzt und verbunden sind. Nur der Host schreibt
+`meta` und `match`; jeder schreibt nur seinen eigenen Spieler-Eintrag; Aktionen,
+Kampf-Eingaben und Pings tragen die eigene uid. Zeiten (`phaseEndsAt`) sind
+Server-Zeit; jedes Gerät rechnet mit `.info/serverTimeOffset` um.
+
 ## 13 Balancing-Zielwerte
 
 Startarmee vs. Kobold-Lager A1: 60–80 % · PvP-Schnitt 40–60 % · 3 Sterne im

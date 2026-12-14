@@ -18,7 +18,7 @@ Für alle, die mit Claude Code an Kobold-Raid weiterbauen. Claude liest zuerst
 
 ## Prüfen
 
-- `npm test` – alle Tests (muss «Alle 16 Testdateien bestanden.» melden)
+- `npm test` – alle Tests (muss «Alle 17 Testdateien bestanden.» melden)
 - `npm run check` – Konfiguration
 - `npm run layouts` – Kobold-Layouts im Zielbereich
 - `npm run bots` – 1000 Bot-Matches, schreibt `docs/balance-report.md` (~40 s)
@@ -26,6 +26,8 @@ Für alle, die mit Claude Code an Kobold-Raid weiterbauen. Claude liest zuerst
   Titel → «Einzelspieler» (Match gegen die KI). Sandbox erscheint erst im
   Entwicklermodus: 5× aufs Logo tippen. Dort «Pfad-Test», «Kampf-Test»
   (→ «Echter Kampf ▶»), «Galerie» (mit Knopf «Effekte»), «Bauphase testen».
+- Mehrspieler-Lobby allein testen: `index.html?fake=3` → «Mehrspieler» (Bots treten bei).
+- Firebase-Regeln im Emulator: siehe `docs/FIREBASE.md`, «Regeln lokal prüfen».
 
 ## Was fertig ist
 
@@ -41,6 +43,8 @@ Für alle, die mit Claude Code an Kobold-Raid weiterbauen. Claude liest zuerst
 | Einzelspieler-Match: Dirigent, KI-Seite, Hintergrund-Kämpfe, Speichern | `src/ui/match-*.js`, `src/ui/battle-jobs.js` |
 | Tutorial-Overlay (Spotlight, Erzähler Knirps, Pfeil; Schritte als Daten) | `src/ui/tutorial.js`, `src/ui/tutorial-steps.js`, `src/ui/*-tutorial.js` |
 | Titel, Optionen, Zwischenkarten, Match-Ende, Einstellungen | `src/ui/title-scene.js`, `src/ui/match-*-scene.js`, `src/ui/settings-scene.js` |
+| Mehrspieler-Unterbau: Firebase-Wrapper, Speicher-Nachbau, Räume, Anwesenheit, Server-Zeit, Fake-Spieler | `src/net/`, `database.rules.json`, `docs/FIREBASE.md` |
+| Lobby (Name, Raum erstellen/beitreten mit Kachel-Tastatur, Teams, Starten, Teilen) | `src/ui/lobby-*.js` |
 | Debug-Szenen und Galerie | `src/ui/` |
 
 ## Offen
@@ -49,5 +53,8 @@ Für alle, die mit Claude Code an Kobold-Raid weiterbauen. Claude liest zuerst
   (84 %), masse und luft zu selten; 3-Sterne-Quote im PvP 40 % (Ziel < 15 %);
   Heiler, Greif und Steingolem werden von den Bots nie gebaut, weil Matches vor
   Kaserne 5–6 enden.
-- **Noch nicht gebaut**: Multiplayer über Firebase (`src/net/`, dafür einen NetInputSink wie in
+- **Noch nicht gebaut**: das Netz-Match selbst (nach «Starten» in der Lobby: Phasen über
+  `rooms/{code}/match`, Aktionen, Lockstep-Kämpfe mit einem NetInputSink wie in
   `src/ui/input-sink.js` beschrieben), Sound (`src/audio/`).
+- **Firebase**: `src/net/firebase-config.js` ausfüllen und Regeln hochladen (`docs/FIREBASE.md`);
+  bis dahin läuft der Mehrspieler im Offline-Testmodus (ein Tab).

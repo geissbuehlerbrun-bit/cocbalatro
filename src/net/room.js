@@ -1,0 +1,259 @@
+/**
+ * Räume und Lobby (Prompt 19, SPEC 11, 12). Arbeitet nur mit NetDb
+ * (Firebase oder Speicher-Nachbau).
+ *
+ *   rooms/{code}/meta     { hostId, mode, lives, tutorial, createdAt, state, seed, version }
+ *   rooms/{code}/players  { [uid]: { name, side, slot, connected, lastSeen, color } }
+ *
+ * Ein Code hat 4 Buchstaben ohne I und O; ob er frei ist, prüft eine
+ * Transaktion (zwei Hosts können nie denselben Code bekommen). Räume sind
+ * 6 Stunden gültig (CONFIG.net.roomTtlHours, auch in database.rules.json).
+ * Beitreten: zuerst den eigenen Eintrag ohne Team schreiben (damit ist man
+ * Mitglied und darf lesen), dann einen freien Platz nehmen.
+ */
+import { CONFIG } from '../config.js';
+import { PATHS } from './db.js';
+
+const NET = CONFIG.net;
+export const ROOM_TTL_MS = NET.roomTtlHours * 3600 * 1000;
+
+/**
+ * @typedef {object} RoomOptions
+ * @property {'1v1' | '2v2'} mode
+ * @property {number} lives
+ * @property {'normal' | 'kurz'} tutorial
+ */
+
+/**
+ * @typedef {object} PlayerEntry
+ * @property {string} name
+ * @property {number | null} side   0 = Blau, 1 = Rot, null = noch kein Team
+ * @property {number | null} slot
+ * @property {boolean} connected
+ * @property {number} lastSeen
+ * @property {string | null} color
+ */
+
+/**
+ * Zufälliger Raum-Code.
+ * @param {() => number} rand Zufall 0..1 (Bedienung, nicht Spiellogik)
+ */
+export function randomCode(rand = Math.random) {
+  let code = '';
+  for (let i = 0; i < NET.roomCodeLength; i++) code += NET.codeLetters[Math.floor(rand() * NET.codeLetters.length)];
+  return code;
+}
+
+/** Eingabe zu einem gültigen Code machen (gross, nur erlaubte Buchstaben). @param {string} text */
+export function normalizeCode(text) {
+  return [...text.toUpperCase()].filter((c) => NET.codeLetters.includes(c)).join('').slice(0, NET.roomCodeLength);
+}
+
+/** @param {any} meta @param {number} now */
+export function isExpired(meta, now) {
+  return !meta || typeof meta.createdAt !== 'number' || meta.createdAt < now - ROOM_TTL_MS;
+}
+
+/** Plätze pro Team. @param {string} mode */
+export function seatsPerSide(mode) {
+  return NET.seatsPerSide[/** @type {'1v1'} */ (mode)] ?? 1;
+}
+
+/**
+ * Freier Platz, bevorzugt im gewünschten Team.
+ * @param {Record<string, PlayerEntry> | null} players
+ * @param {string} mode
+ * @param {string} uid wer sucht (sein eigener Platz zählt als frei)
+ * @param {number | null} [prefer]
+ * @returns {{side: number, slot: number} | null}
+ */
+export function freeSeat(players, mode, uid, prefer = null) {
+  const seats = seatsPerSide(mode);
+  const taken = new Set(Object.entries(players ?? {})
+    .filter(([id, p]) => id !== uid && p.side !== null && p.side !== undefined)
+    .map(([, p]) => `${p.side}:${p.slot}`));
+  const order = prefer === null ? [0, 1] : [prefer, 1 - prefer];
+  // ohne Wunsch: ins kleinere Team
+  if (prefer === null) {
+    const count = (/** @type {number} */ s) => [...taken].filter((t) => t.startsWith(`${s}:`)).length;
+    if (count(1) < count(0)) order.reverse();
+  }
+  for (const side of order) {
+    for (let slot = 0; slot < seats; slot++) if (!taken.has(`${side}:${slot}`)) return { side, slot };
+  }
+  return null;
+}
+
+/**
+ * Darf der Host starten? Alle Plätze besetzt und alle verbunden.
+ * @param {{meta: any, players: Record<string, PlayerEntry> | null}} room
+ */
+export function canStart(room) {
+  if (!room.meta || room.meta.state !== 'lobby') return false;
+  const list = Object.values(room.players ?? {}).filter((p) => p.side === 0 || p.side === 1);
+  return list.length === seatsPerSide(room.meta.mode) * 2 && list.every((p) => p.connected);
+}
+
+/** @param {string} name */
+function cleanName(name) {
+  const n = String(name ?? '').trim().slice(0, NET.nameMax);
+  return n.length > 0 ? n : 'Spieler';
+}
+
+/**
+ * Eigener Spieler-Eintrag.
+ * @param {import('./db.js').NetDb} db @param {string} name @param {{side: number, slot: number} | null} seat
+ */
+function entry(db, name, seat) {
+  return {
+    name: cleanName(name), side: seat ? seat.side : null, slot: seat ? seat.slot : null,
+    connected: true, lastSeen: db.serverTimestamp(), color: seat ? NET.sideColors[seat.side] : null,
+  };
+}
+
+/**
+ * Anwesenheit: «verbunden» setzen und beim Abbruch automatisch auf false
+ * (onDisconnect, läuft auf dem Server). Nach jedem Wiederverbinden neu.
+ * @param {import('./db.js').NetDb} db @param {string} code
+ * @returns {() => void} beenden
+ */
+export function keepPresence(db, code) {
+  const path = PATHS.player(code, db.uid);
+  return db.onConnected((on) => {
+    if (!on) return;
+    db.onDisconnect(path).update({ connected: false, lastSeen: db.serverTimestamp() });
+    db.update(path, { connected: true, lastSeen: db.serverTimestamp() }).catch(() => {});
+  });
+}
+
+/**
+ * Raum erstellen; der Ersteller ist Host und sitzt bei Blau.
+ * @param {import('./db.js').NetDb} db
+ * @param {RoomOptions & {name: string}} o
+ * @param {() => number} [rand]
+ * @returns {Promise<{ok: true, code: string} | {ok: false, reason: string}>}
+ */
+export async function createRoom(db, o, rand = Math.random) {
+  const L = CONFIG.match.lives;
+  if (!CONFIG.match.modes.includes(o.mode)) return { ok: false, reason: 'Unbekannter Modus.' };
+  if (!(o.lives >= L.min && o.lives <= L.max)) return { ok: false, reason: 'Leben 1–5.' };
+  if (!CONFIG.match.tutorialOptions.includes(o.tutorial)) return { ok: false, reason: 'Unbekannte Tutorial-Option.' };
+  for (let i = 0; i < NET.createTries; i++) {
+    const code = randomCode(rand);
+    const now = db.serverNow();
+    const room = {
+      meta: {
+        hostId: db.uid, mode: o.mode, lives: o.lives, tutorial: o.tutorial, createdAt: now,
+        state: 'lobby', seed: Math.floor(rand() * 2147483647), version: NET.protocolVersion,
+      },
+      players: { [db.uid]: { ...entry(db, o.name, { side: 0, slot: 0 }), lastSeen: now } },
+    };
+    // frei = gibt es nicht oder ist abgelaufen
+    const r = await db.transaction(PATHS.room(code), (cur) => (cur && !isExpired(cur.meta, now) ? undefined : room));
+    if (r.committed) return { ok: true, code };
+  }
+  return { ok: false, reason: 'Kein freier Code gefunden. Nochmals versuchen.' };
+}
+
+/**
+ * Raum beitreten (oder nach einem Abbruch wieder hinein).
+ * @param {import('./db.js').NetDb} db @param {string} code @param {string} name
+ * @returns {Promise<{ok: true} | {ok: false, reason: string}>}
+ */
+export async function joinRoom(db, code, name) {
+  const c = normalizeCode(code);
+  if (c.length !== NET.roomCodeLength) return { ok: false, reason: `Der Code hat ${NET.roomCodeLength} Buchstaben.` };
+  const meta = await db.get(PATHS.meta(c));
+  if (!meta) return { ok: false, reason: 'Diesen Raum gibt es nicht.' };
+  if (isExpired(meta, db.serverNow())) return { ok: false, reason: 'Dieser Raum ist abgelaufen.' };
+  if (meta.version !== NET.protocolVersion) return { ok: false, reason: 'Anderer Spielstand: bitte beide neu laden.' };
+  const mine = PATHS.player(c, db.uid);
+  // 1. Mitglied werden (ohne Team) – wer schon drin war, behält seinen Platz
+  const before = await db.get(mine).catch(() => null);
+  if (!before && meta.state !== 'lobby') return { ok: false, reason: 'Das Match läuft schon.' };
+  if (before) {
+    await db.update(mine, { name: cleanName(name), connected: true, lastSeen: db.serverTimestamp() });
+    return { ok: true };
+  }
+  await db.set(mine, entry(db, name, null));
+  // 2. freien Platz nehmen
+  const players = await db.get(PATHS.players(c));
+  const seat = freeSeat(players, meta.mode, db.uid);
+  if (!seat) {
+    await db.remove(mine);
+    return { ok: false, reason: 'Der Raum ist voll.' };
+  }
+  await db.update(mine, { side: seat.side, slot: seat.slot, color: NET.sideColors[seat.side] });
+  return { ok: true };
+}
+
+/**
+ * Team wechseln (freier Platz im anderen Team).
+ * @param {import('./db.js').NetDb} db @param {string} code @param {number} side
+ * @returns {Promise<{ok: true} | {ok: false, reason: string}>}
+ */
+export async function switchSide(db, code, side) {
+  const [meta, players] = await Promise.all([db.get(PATHS.meta(code)), db.get(PATHS.players(code))]);
+  if (!meta || meta.state !== 'lobby') return { ok: false, reason: 'Teams nur in der Lobby.' };
+  if (players?.[db.uid]?.side === side) return { ok: true };
+  const seat = freeSeat(players, meta.mode, db.uid, side);
+  if (!seat || seat.side !== side) return { ok: false, reason: 'Dieses Team ist voll.' };
+  await db.update(PATHS.player(code, db.uid), { side: seat.side, slot: seat.slot, color: NET.sideColors[seat.side] });
+  return { ok: true };
+}
+
+/**
+ * Raum verlassen. Der Host gibt an den nächsten Spieler ab (SPEC 12);
+ * ist niemand mehr da, wird der Raum beendet.
+ * @param {import('./db.js').NetDb} db @param {string} code
+ */
+export async function leaveRoom(db, code) {
+  const room = await db.get(PATHS.room(code)).catch(() => null);
+  await db.onDisconnect(PATHS.player(code, db.uid)).cancel();
+  if (room?.meta?.hostId === db.uid) {
+    const next = Object.keys(room.players ?? {}).filter((id) => id !== db.uid).sort()[0];
+    await db.update(PATHS.meta(code), next ? { hostId: next } : { state: 'finished' });
+  }
+  await db.remove(PATHS.player(code, db.uid));
+}
+
+/**
+ * Host startet: meta.state = 'playing', erster Match-Eintrag.
+ * @param {import('./db.js').NetDb} db @param {string} code
+ * @returns {Promise<{ok: true} | {ok: false, reason: string}>}
+ */
+export async function startRoom(db, code) {
+  const room = await db.get(PATHS.room(code));
+  if (!room || room.meta.hostId !== db.uid) return { ok: false, reason: 'Nur der Host kann starten.' };
+  if (!canStart(room)) return { ok: false, reason: 'Noch nicht alle Plätze besetzt und verbunden.' };
+  await db.set(PATHS.match(code), { phase: 'starting', ante: 0, lives: room.meta.lives, startedAt: db.serverTimestamp() });
+  await db.update(PATHS.meta(code), { state: 'playing' });
+  return { ok: true };
+}
+
+/**
+ * Raum beobachten (meta + Spieler).
+ * @param {import('./db.js').NetDb} db @param {string} code
+ * @param {(room: {code: string, meta: any, players: Record<string, PlayerEntry>}) => void} cb
+ */
+export function watchRoom(db, code, cb) {
+  return db.onValue(PATHS.room(code), (v) => cb({ code, meta: v?.meta ?? null, players: v?.players ?? {} }));
+}
+
+/** Gespeicherter Spielername. @param {Storage | null} store */
+export function loadName(store) {
+  try {
+    return store?.getItem('koboldRaid.name') ?? '';
+  } catch {
+    return '';
+  }
+}
+
+/** @param {Storage | null} store @param {string} name */
+export function saveName(store, name) {
+  try {
+    store?.setItem('koboldRaid.name', cleanName(name));
+  } catch {
+    // ignorieren
+  }
+}

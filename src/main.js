@@ -21,6 +21,7 @@ import { MatchCardScene } from './ui/match-card-scene.js';
 import { MatchOptionsScene } from './ui/match-options-scene.js';
 import { MatchEndScene } from './ui/match-end-scene.js';
 import { SettingsScene } from './ui/settings-scene.js';
+import { LobbyScene } from './ui/lobby-scene.js';
 import { TutorialOverlay } from './ui/tutorial.js';
 import { defaultStore } from './ui/match-save.js';
 
@@ -57,6 +58,7 @@ function boot() {
   scenes.add('match-options', new MatchOptionsScene(scenes));
   scenes.add('match-end', new MatchEndScene(scenes));
   scenes.add('settings', new SettingsScene(scenes));
+  scenes.add('lobby', new LobbyScene(scenes));
   scenes.overlay = new TutorialOverlay(scenes, defaultStore());
   scenes.go('title');
   // Für automatische Browser-Tests (tools/, Playwright): Szenen von aussen lesbar

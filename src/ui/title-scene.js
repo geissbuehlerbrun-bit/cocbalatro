@@ -1,5 +1,5 @@
 /**
- * Titelbildschirm: «Einzelspieler», «Mehrspieler» (grau, kommt bald),
+ * Titelbildschirm: «Einzelspieler», «Mehrspieler» (Lobby),
  * «Einstellungen» und – nur im Entwicklermodus – «Sandbox».
  * Entwicklermodus: 5× schnell aufs Logo tippen (CONFIG.singlePlayer.devTaps).
  * Liegt ein gespeichertes Match vor, fragt der Titel «Match fortsetzen?».
@@ -23,8 +23,7 @@ export class TitleScene {
     this.dialog = new Dialog();
     this.toasts = new Toasts();
     this.singleButton = new PixelButton('Einzelspieler', () => scenes.go('match-options'));
-    this.multiButton = new PixelButton('Mehrspieler', () => this.toasts.show('Mehrspieler kommt bald!', false),
-      { fill: '#4a4038', light: '#6a6058' });
+    this.multiButton = new PixelButton('Mehrspieler', () => scenes.go('lobby'));
     this.settingsButton = new PixelButton('Einstellungen', () => scenes.go('settings'), { fill: '#5a4a3a', light: '#9a8a7a' });
     this.sandboxButton = new PixelButton('Sandbox', () => scenes.go('sandbox'), { fill: UI.energyDark, light: UI.energy });
     /** @type {number[]} */
@@ -99,7 +98,6 @@ export class TitleScene {
       b.place(width / 2, top + i * gap + t / 2, 200, t);
       b.render(ctx);
     });
-    pixelText(ctx, 'kommt bald', width / 2 + 108, top + gap + t / 2, { size: 6, color: UI.dim });
     if (dev) pixelText(ctx, 'Entwicklermodus', 8, height - 10, { size: 6, color: UI.energy });
     this.toasts.render(ctx, width / 2, 8);
     this.dialog.render(ctx, view);

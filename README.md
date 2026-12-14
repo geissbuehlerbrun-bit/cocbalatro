@@ -61,7 +61,7 @@ npm run bots      # Bot-Test: 1000 Matches Round-Robin → docs/balance-report.m
 | `src/render/troops` | Pixel-Art aller 12 Truppen: Puppen-Rig, 8 Richtungen (5 gezeichnet, 3 gespiegelt), idle/laufen/angreifen/sterben, 5 Forschungsstufen |
 | `src/render/fx` | Geschosse, Partikel (max. 400), Explosionen, Portal, Federfalle; liest nur `battle.events` |
 | `src/ui` | Bedienung und Szenen; `battle-scene.js` = echte Kampf-Szene (Countdown, Truppenleiste, Absetzen über `inputSink`, Ergebnis-Karte, Replay); `build-scene.js` = Bauphase (Shop, Upgrade, Verschieben, Armee, Forschung, Layouts, «Bereit»; Änderungen nur über `actionSink.apply`), Unter-Panels in `src/ui/panels/` |
-| `src/net` | Netzwerk (Firebase) |
+| `src/net` | Mehrspieler-Unterbau: Firebase (Realtime Database), Offline-Nachbau, Räume, Fake-Spieler (`?fake=2`); Einrichtung in `docs/FIREBASE.md` |
 | `src/audio` | Sound |
 | `data` | Layouts |
 | `assets/fonts` | Pixel-Schrift «Press Start 2P» (lokal eingebunden) |
