@@ -49,6 +49,17 @@ export function idiv(a, b) {
 }
 
 /**
+ * Ganzzahl-Division mit kaufmännischem Runden (für a, b ≥ 0).
+ * Beispiel: roundDiv(375, 100) = 4.
+ * @param {number} a
+ * @param {number} b
+ * @returns {number}
+ */
+export function roundDiv(a, b) {
+  return Math.floor((2 * a + b) / (2 * b));
+}
+
+/**
  * Quadrierter Abstand zweier Punkte (FP²).
  * @param {number} ax
  * @param {number} ay

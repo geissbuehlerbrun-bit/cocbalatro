@@ -254,11 +254,15 @@ export const CONFIG = deepFreeze({
 
   // SPEC 3, 5 – Startdorf, Startarmee, Startressourcen
   start: {
+    // Positionen = linke obere Ecke im 26×26-Raster. Rathaus (4×4) genau in
+    // der Mitte (11..14), Kaserne links, Armeelager rechts, 8 Mauern als
+    // Reihe vor (unterhalb) dem Rathaus mit 1 Feld Abstand.
     village: [
-      { id: 'rathaus', level: 1, count: 1, position: 'center' },
-      { id: 'kaserne', level: 1, count: 1 },
-      { id: 'armeelager', level: 1, count: 1 },
-      { id: 'mauer', level: 1, count: 8 },
+      { id: 'rathaus', level: 1, positions: [[11, 11]] },
+      { id: 'kaserne', level: 1, positions: [[6, 11]] },
+      { id: 'armeelager', level: 1, positions: [[16, 11]] },
+      { id: 'mauer', level: 1,
+        positions: [[9, 16], [10, 16], [11, 16], [12, 16], [13, 16], [14, 16], [15, 16], [16, 16]] },
     ],
     army: { krieger: 10, bogenschuetze: 6 },
     resources: { gold: 300, energy: 200 },
