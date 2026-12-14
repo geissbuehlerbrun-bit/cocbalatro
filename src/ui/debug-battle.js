@@ -23,6 +23,7 @@ import { SceneRenderer } from '../render/scene-renderer.js';
 import { screenToWorld } from '../render/iso.js';
 import { SETTINGS, toggleSetting } from './settings.js';
 import { TROOP_ART } from '../render/troops/index.js';
+import { battleSetup } from './battle-launch.js';
 
 const PLAYER_ID = 1;
 /** Auswahl «Dorf»: Testdorf (PvP) oder Kobold-Art. */
@@ -73,16 +74,18 @@ export class DebugBattleScene {
     this.deployCount = 0;
     /** @type {'blau'|'rot'} */
     this.attackerColor = 'blau';
-    this.villageChoice = 0;
+    // Standard: Startarmee gegen Kobold-Lager Ante 1 (Prompt 15)
+    this.villageChoice = 1;
     this.layoutIndex = 0;
     this.ante = 1;
-    this.fullArmy = true;
+    this.fullArmy = false;
     this.choiceButtons = [
       new Button('', () => { this.villageChoice = (this.villageChoice + 1) % VILLAGE_CHOICES.length; this.start(); }),
       new Button('', () => { this.layoutIndex = (this.layoutIndex + 1) % KOBOLD_LAYOUTS.lager.length; this.start(); }),
       new Button('', () => { this.ante = (this.ante % MAX_DEBUG_ANTE) + 1; this.start(); }),
       new Button('', () => { this.fullArmy = !this.fullArmy; this.start(); }),
       new Button('Bot-Angriff', () => this.botAttack()),
+      new Button('Echter Kampf ▶', () => this.launchReal()),
     ];
     this.types = Object.keys(TEST_ARMY.troops);
     this.selected = 0;
@@ -122,6 +125,15 @@ export class DebugBattleScene {
     this.live = null;
     /** @type {Map<number, {x: number, y: number}>} Positionen vor dem letzten Tick */
     this.prev = new Map();
+  }
+
+  /** Öffnet die echte Kampf-Szene mit der aktuellen Auswahl (frischer Kampf). */
+  launchReal() {
+    const art = VILLAGE_CHOICES[this.villageChoice];
+    const title = art === 'test' ? '' : KOBOLD_LAYOUTS[art][this.layoutIndex].name;
+    this.scenes.go('battle', battleSetup(this.params, {
+      title, ante: this.ante, onDone: () => this.scenes.go('debug-battle'),
+    }));
   }
 
   /** Setzt die ganze Armee wie der einfache Bot ab (2 Gruppen, Seite nahe Rathaus). */
@@ -295,6 +307,7 @@ export class DebugBattleScene {
       `Ante ${this.ante}`,
       `Armee: ${this.fullArmy ? 'alle Typen' : 'Start'}`,
       'Bot-Angriff',
+      'Echter Kampf ▶',
     ];
     this.choiceButtons.forEach((b, i) => {
       b.label = labels[i];

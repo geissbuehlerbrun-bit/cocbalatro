@@ -15,6 +15,7 @@ import { SandboxScene } from './ui/sandbox-scene.js';
 import { DebugPathScene } from './ui/debug-path.js';
 import { DebugBattleScene } from './ui/debug-battle.js';
 import { GalleryScene } from './ui/gallery-scene.js';
+import { BattleScene } from './ui/battle-scene.js';
 
 const TICK_MS = 1000 / CONFIG.battle.ticksPerSecond;
 
@@ -43,7 +44,10 @@ function boot() {
   scenes.add('debug-path', new DebugPathScene(scenes));
   scenes.add('debug-battle', new DebugBattleScene(scenes));
   scenes.add('gallery', new GalleryScene(scenes));
+  scenes.add('battle', new BattleScene(scenes));
   scenes.go('title');
+  // Für automatische Browser-Tests (tools/, Playwright): Szenen von aussen lesbar
+  /** @type {any} */ (window).koboldRaid = { scenes };
 
   startLoop(canvasView, scenes);
 }

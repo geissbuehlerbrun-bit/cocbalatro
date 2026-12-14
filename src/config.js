@@ -379,6 +379,24 @@ export const CONFIG = deepFreeze({
     pingSeconds: 3,
   },
 
+  // Kampf-Szene (Prompt 15): Anzeige-Zeiten und Bedienung, keine SPEC-Zahlen
+  battleUi: {
+    countdownSeconds: 3, // «3, 2, 1» vor dem Kampf, zählt nicht zur Kampfzeit
+    goMs: 700, // «Los!» bleibt so lange stehen
+    overviewMs: 900, // Kamera fährt danach vom ganzen Dorf etwas näher
+    overviewZoomPct: 135, // Zoom nach dem Countdown in % des Ganzes-Dorf-Zooms
+    urgentSeconds: 10, // letzte Sekunden: Timer rot und pulsierend
+    holdMs: 220, // ab so langem Halten setzt der Finger laufend ab
+    minTouchPt: 44, // kleinste Tippfläche in CSS-Pixeln (pt)
+    redFlashMs: 350,
+    vibrateMs: 40,
+    replaySpeeds: [1, 2, 4],
+    starIntervalMs: 420, // Ergebnis: Sterne fliegen nacheinander ein
+    countUpMs: 900, // Ergebnis: Prozent und Beute zählen hoch
+    heartBreakMs: 900,
+    lootCountPerSecond: 6, // Live-Beute zählt mit diesem Anteil pro Sekunde nach
+  },
+
   // Bedienung (technische Werte, keine SPEC-Zahlen)
   input: {
     longPressMs: 500,

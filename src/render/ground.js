@@ -258,8 +258,9 @@ export class GroundLayer {
    * @param {CanvasRenderingContext2D} ctx in Welt-Koordinaten
    * @param {boolean[]} mask
    * @param {number} timeMs
+   * @param {number} [flash] 0..1 rotes Aufblinken (Tipp in die Zone)
    */
-  drawRedZone(ctx, mask, timeMs) {
+  drawRedZone(ctx, mask, timeMs, flash = 0) {
     if (mask !== this.redMask) {
       const path = new Path2D();
       for (let cy = 0; cy < FIELD_SIZE; cy++) {
@@ -281,6 +282,11 @@ export class GroundLayer {
     ctx.globalAlpha = 0.7 + 0.25 * Math.sin(timeMs / 380);
     ctx.fillStyle = this.hatch;
     ctx.fill(this.redZone);
+    if (flash > 0) {
+      ctx.globalAlpha = 0.55 * flash;
+      ctx.fillStyle = '#ff2a1a';
+      ctx.fill(this.redZone);
+    }
     ctx.restore();
   }
 

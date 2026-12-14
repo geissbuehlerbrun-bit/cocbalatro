@@ -104,9 +104,9 @@ export class SceneRenderer {
    * @param {any} battle aus core/battle.js
    * @param {Map<number, {x: number, y: number}>} prev Truppen-Positionen vor dem letzten Tick
    * @param {number} alpha 0..1
-   * @param {{redZone?: boolean, extra?: (ctx: CanvasRenderingContext2D) => void,
+   * @param {{redZone?: boolean, redFlash?: number, extra?: (ctx: CanvasRenderingContext2D) => void,
    *   team?: import('./palette.js').TeamColor, attacker?: 'blau'|'rot',
-   *   players?: number[]}} [opts] team = Bannerfarbe des Verteidigers, attacker = Farbe der
+   *   players?: number[]}} [opts] redFlash = 0..1 rotes Aufblinken der Zone, team = Bannerfarbe des Verteidigers, attacker = Farbe der
    *   Angreifer-Seite, players = 2vs2: Spieler-IDs der Angreifer (erster hell, zweiter dunkel)
    */
   renderBattle(ctx, battle, prev, alpha, opts = {}) {
@@ -117,7 +117,7 @@ export class SceneRenderer {
     this.fx.update(this.dt, now);
     const hpBar = this.hpBar.bind(this);
     this.withWorld(ctx, (c) => {
-      if (opts.redZone !== false && !battle.ended) this.ground.drawRedZone(c, battle.grid.deployMask(), this.time);
+      if (opts.redZone !== false && !battle.ended) this.ground.drawRedZone(c, battle.grid.deployMask(), this.time, opts.redFlash ?? 0);
       opts.extra?.(c);
       this.fx.drawGround(c, battle, now, style.colorOf);
       /** @type {import('./battle-fx.js').DrawEntry[]} */
