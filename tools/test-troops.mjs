@@ -42,7 +42,7 @@ function eventsOf(battle, t) {
 }
 
 test('Spawn: 5 Ticks warten, dann unterwegs', () => {
-  const battle = createBattleState([{ id: 1, type: 'huette', x: 10, y: 10 }]);
+  const battle = createBattleState([{ id: 1, type: 'kobold_huette', x: 10, y: 10 }]);
   const k = spawnTroop(battle, 'krieger', 1, ...at(2, 2));
   run(battle, 5);
   assertEqual(k.state, 'spawning', 'nach 5 Ticks (Tick 0..4)');
@@ -54,7 +54,7 @@ test('Spawn: 5 Ticks warten, dann unterwegs', () => {
 });
 
 test('1 Krieger zerstört eine Hütte (200 HP) in 15 Schlägen', () => {
-  const battle = createBattleState([{ id: 1, type: 'huette', x: 10, y: 10 }]);
+  const battle = createBattleState([{ id: 1, type: 'kobold_huette', x: 10, y: 10 }]);
   const k = spawnTroop(battle, 'krieger', 1, ...at(2, 13));
   const hut = getBuilding(battle, 1);
   run(battle, 600, () => !hut.alive);
@@ -68,7 +68,7 @@ test('1 Krieger zerstört eine Hütte (200 HP) in 15 Schlägen', () => {
 
 test('Plünderer ignoriert eine nähere Hütte und läuft zum Goldlager', () => {
   const battle = createBattleState([
-    { id: 1, type: 'huette', x: 4, y: 10 },
+    { id: 1, type: 'kobold_huette', x: 4, y: 10 },
     { id: 2, type: 'goldlager', x: 18, y: 10, hp: 400 }, // Kobold-Goldlager
   ]);
   const p = spawnTroop(battle, 'pluenderer', 1, ...at(2, 12));
@@ -82,7 +82,7 @@ test('Plünderer ignoriert eine nähere Hütte und läuft zum Goldlager', () => 
 
 test('Sprengmeister sprengt eine Mauer St. 1 (300 HP) mit einer Explosion', () => {
   const battle = createBattleState([
-    { id: 1, type: 'huette', x: 15, y: 10 },
+    { id: 1, type: 'kobold_huette', x: 15, y: 10 },
     { id: 2, type: 'mauer', x: 8, y: 11 },
   ]);
   const s = spawnTroop(battle, 'sprengmeister', 1, ...at(2, 13));
@@ -94,7 +94,7 @@ test('Sprengmeister sprengt eine Mauer St. 1 (300 HP) mit einer Explosion', () =
 });
 
 test('Sprengmeister ohne Mauern explodiert am nächsten Gebäude mit 60', () => {
-  const battle = createBattleState([{ id: 1, type: 'huette', x: 10, y: 10 }]);
+  const battle = createBattleState([{ id: 1, type: 'kobold_huette', x: 10, y: 10 }]);
   const s = spawnTroop(battle, 'sprengmeister', 1, ...at(2, 13));
   run(battle, 400, () => s.state === 'removed');
   assertEqual(getBuilding(battle, 1).hp100, 20000 - 6000, 'Hütte nach Explosion');
@@ -119,7 +119,7 @@ test('Golem-Tod erzeugt 2 Mini-Golems', () => {
 test('Heiler heilt einen verletzten Krieger und überheilt nie', () => {
   // Hütte nah: Der Krieger bleibt stehen und kämpft, der langsamere Heiler
   // (Tempo 1.5 statt 2.0) holt ihn ein.
-  const battle = createBattleState([{ id: 1, type: 'huette', x: 4, y: 2 }]);
+  const battle = createBattleState([{ id: 1, type: 'kobold_huette', x: 4, y: 2 }]);
   const k = spawnTroop(battle, 'krieger', 1, ...at(3, 3), { immediate: true });
   const h = spawnTroop(battle, 'heiler', 1, ...at(2, 2), { immediate: true });
   takeDamage(k, 5000, battle);
@@ -138,7 +138,7 @@ test('Heiler heilt einen verletzten Krieger und überheilt nie', () => {
 });
 
 test('Katapult: Geschoss fliegt 10 Ticks, verpufft bei zerstörtem Ziel', () => {
-  const battle = createBattleState([{ id: 1, type: 'huette', x: 10, y: 10 }]);
+  const battle = createBattleState([{ id: 1, type: 'kobold_huette', x: 10, y: 10 }]);
   spawnTroop(battle, 'katapult', 1, ...at(4, 13), { immediate: true });
   run(battle, 40);
   const shot = eventsOf(battle, 'shoot')[0];
@@ -157,7 +157,7 @@ test('Ballon fliegt über Mauern direkt zur Verteidigung', () => {
   for (let x = 8; x <= 14; x++) for (let y = 8; y <= 14; y++) {
     if (x === 8 || x === 14 || y === 8 || y === 14) ring.push({ id: id++, type: 'mauer', x, y });
   }
-  const battle = createBattleState([{ id: 1, type: 'kanone', x: 10, y: 10 }, { id: 2, type: 'huette', x: 2, y: 2 }, ...ring]);
+  const battle = createBattleState([{ id: 1, type: 'kanone', x: 10, y: 10 }, { id: 2, type: 'kobold_huette', x: 2, y: 2 }, ...ring]);
   const b = spawnTroop(battle, 'bombenballon', 1, ...at(2, 13), { immediate: true });
   run(battle, 300, () => !getBuilding(battle, 1).alive);
   assertEqual(eventsOf(battle, 'target')[0].targetId, 1, 'Ziel Kanone');
@@ -173,7 +173,7 @@ function mixedBattle(seed) {
   const v = createStartVillage();
   const extra = [
     { id: 50, type: 'kanone', x: 4, y: 4 }, { id: 51, type: 'goldlager', x: 20, y: 4 },
-    { id: 52, type: 'huette', x: 4, y: 20 }, { id: 53, type: 'blitzturm', x: 20, y: 20 },
+    { id: 52, type: 'kobold_huette', x: 4, y: 20 }, { id: 53, type: 'blitzturm', x: 20, y: 20 },
   ];
   const battle = createBattleState([...v.buildings, ...extra], { seed });
   const types = ['krieger', 'bogenschuetze', 'pluenderer', 'sprengmeister', 'katapult', 'magier',

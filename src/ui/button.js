@@ -67,7 +67,13 @@ export class Button {
     const offset = pressed ? 2 : 0;
     drawPanel(ctx, this.x, this.y + offset, this.w, this.h, pressed ? THEME.buttonDown : THEME.button);
     ctx.fillStyle = THEME.text;
-    ctx.font = `bold ${Math.round(this.h * 0.45)}px ${THEME.font}`;
+    // Schrift verkleinern, bis die Beschriftung in den Knopf passt
+    let size = Math.round(this.h * 0.45);
+    ctx.font = `bold ${size}px ${THEME.font}`;
+    while (size > 8 && ctx.measureText(this.label).width > this.w - 8) {
+      size -= 1;
+      ctx.font = `bold ${size}px ${THEME.font}`;
+    }
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(this.label, this.x + this.w / 2, this.y + this.h / 2 + offset);

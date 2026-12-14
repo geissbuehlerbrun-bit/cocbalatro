@@ -92,7 +92,7 @@ test('Mörser trifft keine Truppe näher als 4 Felder', () => {
 });
 
 test('Mörser trifft den Abschusspunkt: laufende Truppe weicht aus', () => {
-  const battle = createBattleState([{ id: 1, type: 'moerser', x: 10, y: 10 }, { id: 2, type: 'huette', x: 0, y: 20 }]);
+  const battle = createBattleState([{ id: 1, type: 'moerser', x: 10, y: 10 }, { id: 2, type: 'kobold_huette', x: 0, y: 20 }]);
   const k = spawnTroop(battle, 'krieger', 1, ...at(5, 13), { immediate: true });
   run(battle, 16);
   const impact = eventsOf(battle, 'impact')[0];
@@ -137,7 +137,7 @@ test('Flammenwerfer trifft alle Bodentruppen im Kegel, nicht dahinter', () => {
 });
 
 test('Federfalle entfernt 5 Krieger; bei 2 Schildträgern genau einen', () => {
-  const battle = createBattleState([{ id: 1, type: 'federfalle', x: 10, y: 10 }, { id: 2, type: 'huette', x: 0, y: 0 }]);
+  const battle = createBattleState([{ id: 1, type: 'federfalle', x: 10, y: 10 }, { id: 2, type: 'kobold_huette', x: 0, y: 0 }]);
   const pos = at(12, 12);
   const ks = [];
   for (let i = 0; i < 7; i++) ks.push(spawnTroop(battle, 'krieger', 1, ...pos, { immediate: true }));
@@ -146,7 +146,7 @@ test('Federfalle entfernt 5 Krieger; bei 2 Schildträgern genau einen', () => {
   assertEqual(ks.slice(0, 5).every((k) => k.state === 'removed'), true, 'nach ID sortiert');
   assertEqual(eventsOf(battle, 'trapReveal').length, 1, 'trapReveal');
 
-  const b2 = createBattleState([{ id: 1, type: 'federfalle', x: 10, y: 10 }, { id: 2, type: 'huette', x: 0, y: 0 }]);
+  const b2 = createBattleState([{ id: 1, type: 'federfalle', x: 10, y: 10 }, { id: 2, type: 'kobold_huette', x: 0, y: 0 }]);
   const s1 = spawnTroop(b2, 'schildtraeger', 1, ...pos, { immediate: true });
   const s2 = spawnTroop(b2, 'schildtraeger', 1, ...pos, { immediate: true });
   run(b2, 1, { troops: false });
@@ -157,7 +157,7 @@ test('Federfalle entfernt 5 Krieger; bei 2 Schildträgern genau einen', () => {
 });
 
 test('Bombe trifft eine Gruppe von 6 Kriegern alle', () => {
-  const battle = createBattleState([{ id: 1, type: 'bombe', x: 10, y: 10 }, { id: 2, type: 'huette', x: 0, y: 0 }]);
+  const battle = createBattleState([{ id: 1, type: 'bombe', x: 10, y: 10 }, { id: 2, type: 'kobold_huette', x: 0, y: 0 }]);
   const offsets = [[0, 0], [600, 0], [-600, 0], [0, 600], [0, -600], [700, 700]];
   const [cx, cy] = at(12, 12);
   const ks = offsets.map(([dx, dy]) => spawnTroop(battle, 'krieger', 1, cx + dx, cy + dy, { immediate: true }));

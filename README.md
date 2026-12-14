@@ -45,6 +45,11 @@ npm run check
 Prüft `src/config.js` (Pflichtfelder, Limits, keine negativen Zahlen) und gibt
 «OK» oder eine Fehlerliste aus.
 
+```bash
+npm test          # alle tools/test-*.mjs
+npm run layouts   # Kobold-Layouts prüfen + Bot-Angriff (Tabelle Layout → %)
+```
+
 ## Ordner
 
 | Ordner | Inhalt |

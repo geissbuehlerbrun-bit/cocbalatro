@@ -4,6 +4,8 @@
  * Tippen auf ein Feld setzt die gewählte Truppe ab (rote Zone halbtransparent).
  * «Replay» spielt denselben Kampf aus den Eingaben nach und vergleicht die
  * Prüfsumme. Liest nur Zustand und Events, verändert die Logik nicht.
+ * Auswahl «Dorf / Layout / Ante»: Testdorf oder ein Kobold-Dorf (SPEC 7);
+ * «Bot» setzt die Armee wie der Balance-Check in tools/check-layouts.mjs ab.
  */
 import { Button } from './button.js';
 import { THEME } from '../render/theme.js';
@@ -12,8 +14,16 @@ import { FP } from '../core/fixed.js';
 import { FIELD_SIZE, cellIndex } from '../core/grid.js';
 import { createBattle, loadInputs, queueDeploy, step, surrender } from '../core/battle.js';
 import { createStartVillage } from '../core/village.js';
+import { createStartArmy } from '../core/army.js';
+import { buildKoboldVillage, koboldLoot } from '../core/kobold.js';
+import { queueSimpleAttack } from '../core/kobold-bot.js';
+import { KOBOLD_LAYOUTS } from '../../data/kobold-layouts.js';
 
 const PLAYER_ID = 1;
+/** Auswahl «Dorf»: Testdorf (PvP) oder Kobold-Art. */
+const VILLAGE_CHOICES = Object.freeze(['test', 'lager', 'festung']);
+const VILLAGE_LABELS = Object.freeze({ test: 'Test-Dorf', lager: 'Kobold-Lager', festung: 'Kobold-Festung' });
+const MAX_DEBUG_ANTE = 8;
 const TOP = 26;
 const BAR = 46;
 const COLORS = Object.freeze({
@@ -57,23 +67,56 @@ export class DebugBattleScene {
       new Button('Aufgeben', () => surrender(this.battle, PLAYER_ID)),
       new Button('Replay', () => this.startReplay()),
     ];
+    this.villageChoice = 0;
+    this.layoutIndex = 0;
+    this.ante = 1;
+    this.fullArmy = true;
+    this.choiceButtons = [
+      new Button('', () => { this.villageChoice = (this.villageChoice + 1) % VILLAGE_CHOICES.length; this.start(); }),
+      new Button('', () => { this.layoutIndex = (this.layoutIndex + 1) % KOBOLD_LAYOUTS.lager.length; this.start(); }),
+      new Button('', () => { this.ante = (this.ante % MAX_DEBUG_ANTE) + 1; this.start(); }),
+      new Button('', () => { this.fullArmy = !this.fullArmy; this.start(); }),
+      new Button('Bot-Angriff', () => this.botAttack()),
+    ];
     this.types = Object.keys(TEST_ARMY.troops);
     this.selected = 0;
     this.start();
   }
 
-  /** Neuer Live-Kampf. */
+  /** Neuer Live-Kampf mit der aktuellen Auswahl. */
   start() {
-    this.params = {
-      defenderVillage: testVillage(), attackerArmy: TEST_ARMY, attackerResearch: {},
-      seed: 2024, mode: /** @type {'pvp'} */ ('pvp'),
-    };
+    const art = VILLAGE_CHOICES[this.villageChoice];
+    const army = this.fullArmy ? TEST_ARMY : createStartArmy();
+    if (art === 'test') {
+      this.params = {
+        defenderVillage: testVillage(), attackerArmy: army, attackerResearch: {},
+        seed: 2024, mode: /** @type {'pvp' | 'kobold'} */ ('pvp'),
+      };
+      this.message = 'Truppe wählen, dann aufs Feld tippen';
+    } else {
+      const layout = KOBOLD_LAYOUTS[art][this.layoutIndex];
+      const loot = koboldLoot(art, this.ante);
+      this.params = {
+        defenderVillage: buildKoboldVillage(art, layout.id, this.ante), attackerArmy: army, attackerResearch: {},
+        seed: 2024, mode: /** @type {'pvp' | 'kobold'} */ ('kobold'), koboldLoot: loot,
+        durationSeconds: art === 'lager' ? CONFIG.timers.koboldCamp : CONFIG.timers.koboldFortress,
+      };
+      this.message = `«${layout.name}», Ante ${this.ante}, volle Beute ${loot.gold} Gold / ${loot.energy} Energie`;
+    }
+    this.types = Object.keys(army.troops);
+    this.selected = Math.min(this.selected ?? 0, this.types.length - 1);
     this.battle = createBattle(this.params);
     /** @type {ReturnType<typeof createBattle> | null} */
     this.live = null;
-    this.message = 'Truppe wählen, dann aufs Feld tippen';
     /** @type {Map<number, {x: number, y: number}>} Positionen vor dem letzten Tick */
     this.prev = new Map();
+  }
+
+  /** Setzt die ganze Armee wie der einfache Bot ab (2 Gruppen, Seite nahe Rathaus). */
+  botAttack() {
+    if (this.live || this.battle.ended) return;
+    const side = queueSimpleAttack(this.battle, PLAYER_ID);
+    this.message = side ? `Bot greift von Seite ${side} an …` : 'Kein Rathaus – Bot weiss nicht wohin.';
   }
 
   /** Spielt den beendeten Kampf aus seinen Eingaben nach. */
@@ -91,7 +134,7 @@ export class DebugBattleScene {
   }
 
   enter() {
-    for (const b of this.buttons) b.pressedBy = null;
+    for (const b of [...this.buttons, ...this.choiceButtons]) b.pressedBy = null;
   }
 
   tick() {
@@ -115,7 +158,7 @@ export class DebugBattleScene {
 
   /** @param {import('./pointer.js').GamePointerEvent} e */
   onPointer(e) {
-    for (const b of this.buttons) if (b.handle(e)) return;
+    for (const b of [...this.buttons, ...this.choiceButtons]) if (b.handle(e)) return;
     if (e.type !== 'up') return;
     const { height } = this.scenes.view;
     if (e.y > height - BAR) {
@@ -239,7 +282,7 @@ export class DebugBattleScene {
     const b = this.battle;
     const left = Math.max(0, Math.ceil((b.durationTicks - b.tick) / CONFIG.battle.ticksPerSecond));
     const stars = b.result ? b.result.stars : (b.percent >= 50 ? 1 : 0)
-      + (b.buildings.some((x) => x.type === 'rathaus' && !x.alive) ? 1 : 0) + (b.percent >= 100 ? 1 : 0);
+      + (b.buildings.some((x) => CONFIG.buildings[x.type].townHall && !x.alive) ? 1 : 0) + (b.percent >= 100 ? 1 : 0);
     ctx.fillStyle = THEME.text;
     ctx.font = `bold 15px ${THEME.font}`;
     ctx.textAlign = 'left';
@@ -278,8 +321,22 @@ export class DebugBattleScene {
     const left = ox + FIELD_SIZE * cell + 12;
     const w = Math.min(140, width - left - 10);
     const cx = left + w / 2;
+    const half = (w - 4) / 2;
     this.buttons.forEach((b, i) => {
-      b.place(cx, TOP + 18 + i * 38, w, 30);
+      b.place(left + half / 2 + (i % 2) * (half + 4), TOP + 14 + Math.floor(i / 2) * 30, half, 26);
+      b.render(ctx);
+    });
+    const art = VILLAGE_CHOICES[this.villageChoice];
+    const labels = [
+      `Dorf: ${VILLAGE_LABELS[art]}`,
+      art === 'test' ? 'Layout: –' : `Layout ${this.layoutIndex + 1}: ${KOBOLD_LAYOUTS[art][this.layoutIndex].name}`,
+      `Ante ${this.ante}`,
+      `Armee: ${this.fullArmy ? 'alle Typen' : 'Start'}`,
+      'Bot-Angriff',
+    ];
+    this.choiceButtons.forEach((b, i) => {
+      b.label = labels[i];
+      b.place(cx, TOP + 78 + i * 30, w, 26);
       b.render(ctx);
     });
     ctx.fillStyle = THEME.text;
@@ -288,7 +345,7 @@ export class DebugBattleScene {
     ctx.textBaseline = 'top';
     const words = this.message.split(' ');
     let line = '';
-    let y = TOP + 18 + this.buttons.length * 38;
+    let y = TOP + 70 + this.choiceButtons.length * 30;
     for (const word of words) {
       if (ctx.measureText(`${line} ${word}`).width > width - left - 10 && line) {
         ctx.fillText(line, left, y);

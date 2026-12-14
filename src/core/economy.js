@@ -89,3 +89,15 @@ export function applyIncome(village, gold, energy) {
   const r = addResources(village, gold, energy);
   return { village: r.village, lostGold: r.lostGold, lostEnergy: r.lostEnergy };
 }
+
+/**
+ * Teilt die Kobold-Beute: 20 % ins Rathaus, 80 % auf die Lager (SPEC 7),
+ * abgerundet; der Rundungsrest gehört zu den Lagern.
+ * @param {Amount} total
+ * @returns {{townHall: Amount, storages: Amount}}
+ */
+export function splitKoboldLoot(total) {
+  const pct = CONFIG.kobold.loot.townHallPct;
+  const townHall = { gold: idiv(total.gold * pct, 100), energy: idiv(total.energy * pct, 100) };
+  return { townHall, storages: { gold: total.gold - townHall.gold, energy: total.energy - townHall.energy } };
+}

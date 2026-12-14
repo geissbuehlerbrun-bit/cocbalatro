@@ -4,6 +4,7 @@
  */
 import { CONFIG } from '../config.js';
 import { checksum } from './hash.js';
+import { splitKoboldLoot } from './economy.js';
 
 /** @typedef {import('./battle-state.js').Battle} Battle */
 /** @typedef {import('./battle-state.js').BattleBuilding} BattleBuilding */
@@ -60,17 +61,17 @@ export function computeStars(percent, townHallDestroyed) {
 export function lootTable(battle, koboldLoot) {
   /** @type {Map<number, {gold: number, energy: number}>} */
   const table = new Map();
-  const hall = battle.buildings.find((b) => b.type === 'rathaus');
-  const pctHall = CONFIG.kobold.loot.townHallPct;
+  const hall = battle.buildings.find((b) => CONFIG.buildings[b.type].townHall);
   const add = (/** @type {number} */ id, /** @type {'gold'|'energy'} */ res, /** @type {number} */ amount) => {
     const entry = table.get(id) ?? { gold: 0, energy: 0 };
     entry[res] += amount;
     table.set(id, entry);
   };
-  for (const [res, storeType] of /** @type {const} */ ([['gold', 'goldlager'], ['energy', 'energiespeicher']])) {
+  const split = splitKoboldLoot(koboldLoot);
+  for (const res of /** @type {const} */ (['gold', 'energy'])) {
     const total = koboldLoot[res];
-    const stores = battle.buildings.filter((b) => b.type === storeType);
-    const hallShare = stores.length === 0 ? total : Math.floor((total * pctHall) / 100);
+    const stores = battle.buildings.filter((b) => CONFIG.buildings[b.type].lootResource === res);
+    const hallShare = stores.length === 0 ? total : split.townHall[res];
     if (hall) add(hall.id, res, hallShare);
     const rest = total - hallShare;
     if (stores.length === 0) continue;
@@ -107,7 +108,7 @@ export function computeLoot(battle, koboldLoot) {
  */
 export function buildResult(battle) {
   const percent = computePercent(battle);
-  const townHallDestroyed = battle.buildings.some((b) => b.type === 'rathaus' && !b.alive);
+  const townHallDestroyed = battle.buildings.some((b) => CONFIG.buildings[b.type].townHall && !b.alive);
   const core = {
     stars: computeStars(percent, townHallDestroyed),
     percent,

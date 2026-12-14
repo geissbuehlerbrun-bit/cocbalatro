@@ -145,9 +145,9 @@ test('Live-Kampf und replayBattle: gleiche Checksumme (10 zufällige Kämpfe)', 
 
 test('Beute: halb zerstörtes Goldlager gibt halbe Beute', () => {
   const village = { buildings: [
-    { id: 1, type: 'rathaus', level: 1, x: 11, y: 11, hp: 1000 },
-    { id: 2, type: 'goldlager', level: 1, x: 2, y: 2 },
-    { id: 3, type: 'energiespeicher', level: 1, x: 20, y: 2 },
+    { id: 1, type: 'kobold_rathaus', level: 1, x: 11, y: 11, hp: 1000 },
+    { id: 2, type: 'kobold_goldlager', level: 1, x: 2, y: 2 },
+    { id: 3, type: 'kobold_energiespeicher', level: 1, x: 20, y: 2 },
   ] };
   const battle = createBattle({
     defenderVillage: village, attackerArmy: { troops: { krieger: 1 } }, seed: 1, mode: 'kobold',

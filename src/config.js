@@ -55,6 +55,9 @@ function troop(fields) {
   return { air: false, splashRadius: 0, trainable: true, ...fields };
 }
 
+/** SPEC 7: Kobold-Gebäude +20 % pro Stufe (auch in CONFIG.kobold). */
+const KOBOLD_LEVEL_BONUS_PCT = 20;
+
 export const CONFIG = deepFreeze({
   // Darstellung (keine SPEC-Zahlen, technische Werte)
   view: {
@@ -190,7 +193,7 @@ export const CONFIG = deepFreeze({
       hitsAir: true, triggerRadius: 1.5, damage: 250, cost: 50, maxLevel: 5, countsForPercent: false }),
 
     // Hauptgebäude (Upgrade-Kosten in CONFIG.upgrades.special)
-    rathaus: building({ id: 'rathaus', name: 'Rathaus', category: 'main', size: 4, hp: 1500,
+    rathaus: building({ id: 'rathaus', name: 'Rathaus', category: 'main', size: 4, hp: 1500, townHall: true,
       hpPerLevel: 400, cost: 0, maxLevel: 5 }),
     kaserne: building({ id: 'kaserne', name: 'Kaserne', category: 'main', size: 3, hp: 500,
       cost: 0, maxLevel: 6 }),
@@ -204,14 +207,25 @@ export const CONFIG = deepFreeze({
       producesGold: 80, producesGoldPerLevel: 40, cost: 250, maxLevel: 5 }),
     energiegenerator: building({ id: 'energiegenerator', name: 'Energiegenerator', category: 'economy',
       size: 2, hp: 350, producesEnergy: 60, producesEnergyPerLevel: 30, cost: 250, maxLevel: 5 }),
-    goldlager: building({ id: 'goldlager', name: 'Goldlager', category: 'economy', size: 3, hp: 500,
+    goldlager: building({ id: 'goldlager', name: 'Goldlager', category: 'economy', size: 3, hp: 500, lootResource: 'gold',
       storesGold: 1000, storesGoldPerLevel: 500, cost: 150, maxLevel: 5 }),
     energiespeicher: building({ id: 'energiespeicher', name: 'Energiespeicher', category: 'economy',
-      size: 3, hp: 500, storesEnergy: 800, storesEnergyPerLevel: 400, cost: 150, maxLevel: 5 }),
+      size: 3, hp: 500, lootResource: 'energy', storesEnergy: 800, storesEnergyPerLevel: 400, cost: 150, maxLevel: 5 }),
 
-    // SPEC 7 – nur in Kobold-Dörfern. Grösse nennt die SPEC nicht; vorläufig 2×2.
-    huette: building({ id: 'huette', name: 'Hütte', category: 'other', size: 2, hp: 200,
+    // SPEC 7 – nur in Kobold-Dörfern (Spieler-Limit 0). +20 % HP pro Stufe
+    // (Stufe = Ante, max. 5). Das Kobold-Rathaus bekommt seine Basis-HP je
+    // nach Art aus CONFIG.kobold.camp/fortress.townHallHp. Hütten-Grösse
+    // nennt die SPEC nicht; Prompt 10: 2×2.
+    kobold_rathaus: building({ id: 'kobold_rathaus', name: 'Kobold-Rathaus', category: 'main', size: 4,
+      hp: 1000, townHall: true, kobold: true, hpBonusPctPerLevel: KOBOLD_LEVEL_BONUS_PCT, cost: 0, maxLevel: 5 }),
+    kobold_goldlager: building({ id: 'kobold_goldlager', name: 'Kobold-Goldlager', category: 'economy',
+      size: 3, hp: 400, lootResource: 'gold', kobold: true, hpBonusPctPerLevel: KOBOLD_LEVEL_BONUS_PCT,
       cost: 0, maxLevel: 5 }),
+    kobold_energiespeicher: building({ id: 'kobold_energiespeicher', name: 'Kobold-Energiespeicher',
+      category: 'economy', size: 3, hp: 400, lootResource: 'energy', kobold: true,
+      hpBonusPctPerLevel: KOBOLD_LEVEL_BONUS_PCT, cost: 0, maxLevel: 5 }),
+    kobold_huette: building({ id: 'kobold_huette', name: 'Hütte', category: 'other', size: 2, hp: 200,
+      kobold: true, hpBonusPctPerLevel: KOBOLD_LEVEL_BONUS_PCT, cost: 0, maxLevel: 5 }),
   },
 
   // SPEC 5 – Upgrade-Regeln
@@ -251,7 +265,11 @@ export const CONFIG = deepFreeze({
     kaserne: [1, 1, 1, 1, 1],
     armeelager: [1, 1, 1, 1, 1],
     rathaus: [1, 1, 1, 1, 1],
-    huette: [0, 0, 0, 0, 0], // nur Kobolde
+    // nur in Kobold-Dörfern
+    kobold_rathaus: [0, 0, 0, 0, 0],
+    kobold_goldlager: [0, 0, 0, 0, 0],
+    kobold_energiespeicher: [0, 0, 0, 0, 0],
+    kobold_huette: [0, 0, 0, 0, 0],
   },
 
   // SPEC 5 – Kaserne schaltet Truppen frei
@@ -291,12 +309,16 @@ export const CONFIG = deepFreeze({
   kobold: {
     layoutsPerType: 4,
     maxBuildingLevel: 5, // Gebäudestufe = Ante-Nr., höchstens 5
-    levelBonusPct: 20,
-    buildingHp: { goldlager: 400, energiespeicher: 400, huette: 200 },
+    levelBonusPct: KOBOLD_LEVEL_BONUS_PCT,
+    // Ränder ohne Gebäude im 26×26-Raster (für die rote Zone)
+    minBorder: 3,
     loot: { townHallPct: 20, storagesPct: 80 },
     camp: {
       townHallHp: 1000,
-      buildings: { kanone: 1, bogenturm: 1, mauer: 10, goldlager: 2, energiespeicher: 1, huette: 3 },
+      buildings: {
+        kobold_rathaus: 1, kanone: 1, bogenturm: 1, mauer: 10, kobold_goldlager: 2,
+        kobold_energiespeicher: 1, kobold_huette: 3,
+      },
       targetPercent: [60, 80],
       extraDefensePerAnteFrom: 2, // je Ante +1, abwechselnd:
       extraDefenseCycle: ['bogenturm', 'kanone'],
@@ -304,8 +326,8 @@ export const CONFIG = deepFreeze({
     fortress: {
       townHallHp: 1500,
       buildings: {
-        kanone: 2, bogenturm: 1, moerser: 1, luftabwehr: 1, bombe: 2, mauer: 20,
-        goldlager: 3, energiespeicher: 2, huette: 4,
+        kobold_rathaus: 1, kanone: 2, bogenturm: 1, moerser: 1, luftabwehr: 1, bombe: 2, mauer: 20,
+        kobold_goldlager: 3, kobold_energiespeicher: 2, kobold_huette: 4,
       },
       wallRing: true, // geschlossener Ring um Rathaus und Lager
       targetPercent: [25, 40],

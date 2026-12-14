@@ -37,7 +37,8 @@ import { damagePerHit, levelMul, toFP, toHp100 } from './fixed.js';
  * @returns {number}
  */
 function hpBonusPct(type) {
-  return CONFIG.upgrades.special[type]?.hpBonusPctPerLevel ?? CONFIG.upgrades.bonusPctPerLevel;
+  return CONFIG.buildings[type].hpBonusPctPerLevel
+    ?? CONFIG.upgrades.special[type]?.hpBonusPctPerLevel ?? CONFIG.upgrades.bonusPctPerLevel;
 }
 
 /**

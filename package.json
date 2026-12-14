@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "check": "node tools/check-config.mjs",
+    "layouts": "node tools/check-layouts.mjs",
     "test": "node tools/run-tests.mjs"
   }
 }

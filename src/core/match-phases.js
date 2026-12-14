@@ -4,7 +4,7 @@
  * genutzt; nach aussen ist match.js der Einstiegspunkt.
  */
 import { CONFIG } from '../config.js';
-import { Rng } from './rng.js';
+import { pickLayouts } from './kobold.js';
 import { autoTutorial } from './match-tutorial.js';
 
 /** @typedef {import('./village-base.js').Village} Village */
@@ -112,9 +112,7 @@ export function graceTicks() {
  * @returns {{lager: string, festung: string}}
  */
 export function rollKoboldLayouts(seed, ante) {
-  const rng = new Rng(seed).fork(`kobold|${ante}`);
-  const n = CONFIG.kobold.layoutsPerType;
-  return { lager: `lager-${rng.int(1, n)}`, festung: `festung-${rng.int(1, n)}` };
+  return pickLayouts(seed, ante);
 }
 
 /**

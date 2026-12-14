@@ -49,11 +49,9 @@ export const FIRST_TROOP_ID = 10000;
 export function createBattle(params) {
   const mode = params.mode;
   const seconds = params.durationSeconds ?? CONFIG.timers.pvp;
-  const buildings = params.defenderVillage.buildings.map((b) => {
-    const koboldHp = mode === 'kobold' ? CONFIG.kobold.buildingHp[b.type] : undefined;
-    return { ...b, hp: b.hp ?? koboldHp };
-  });
-  const state = createBattleState(buildings, { seed: params.seed, firstTroopId: FIRST_TROOP_ID });
+  // Kobold-Dörfer bringen eigene Typen (kobold_*) und beim Rathaus die
+  // Basis-HP der Art (b.hp) mit; siehe src/core/kobold.js.
+  const state = createBattleState(params.defenderVillage.buildings, { seed: params.seed, firstTroopId: FIRST_TROOP_ID });
   /** @type {Record<string, number>} */
   const reserve = {};
   for (const type of Object.keys(params.attackerArmy.troops).sort()) {
