@@ -19,6 +19,7 @@ import { THEME } from '../render/theme.js';
 import { playTick, unlockAudio } from '../audio/tick.js';
 import { BuildPlacer, drawRange } from './build-placer.js';
 import { BuildButtons } from './build-hud.js';
+import { TutorialBar } from './build-tutorial.js';
 import { drawBuildHud, selectTiles } from './build-overlay.js';
 import { createSandboxHost, BOT_ID } from './build-launch.js';
 import { loadPixelFont } from './pixel-font.js';
@@ -82,14 +83,19 @@ export class BuildScene {
     this.inventoryButton = new PixelButton('', () => this.placeInventory(), { fill: '#8a5a2b', light: '#c08a4a' });
     this.againButton = new PixelButton('Nochmal', () => this.enter({}));
     this.backButton = new PixelButton('Zurück', () => scenes.go('sandbox'), { fill: '#5a4a3a', light: '#9a8a7a' });
+    this.tutorial = new TutorialBar({ scene: () => this, celebrate: (ids) => this.celebrate(ids), toast });
+    this.menuButton = new PixelButton('Menü', () => this.askMenu(), { fill: '#5a4a3a', light: '#9a8a7a' });
     loadPixelFont();
   }
 
   /**
-   * @param {{host?: import('./action-sink.js').LocalMatchHost}} [params]
+   * @param {{host?: import('./action-sink.js').LocalMatchHost, managed?: boolean, onMenu?: () => void}} [params]
+   *   managed: Teil eines Matches (Match-Controller): kein Sandbox-Bot, kein Phasenende-Bild
    */
   enter(params = {}) {
     this.host = params.host ?? createSandboxHost();
+    this.managed = Boolean(params.managed);
+    this.onMenu = params.onMenu ?? null;
     /** @type {number[]} */
     this.selection = [];
     /** @type {'shop' | 'army' | 'research' | null} */
@@ -159,7 +165,21 @@ export class BuildScene {
     if (!r.ok) { this.toasts.show(r.reason ?? 'Geht nicht.'); return; }
     this.placer.cancel();
     this.panel = null;
-    this.botAt = performance.now() + BU.sandbox.botReadyAfterMs;
+    if (!this.managed) this.botAt = performance.now() + BU.sandbox.botReadyAfterMs;
+  }
+
+  /** Match verlassen (Stand ist nach jeder Phase gespeichert). */
+  askMenu() {
+    const leave = this.onMenu;
+    if (!leave) return;
+    this.dialog.show({
+      title: 'Zum Menü?',
+      lines: ['Das Match wird gespeichert.', 'Du kannst es später fortsetzen.'],
+      buttons: [
+        { label: 'Zum Menü', onPress: () => { this.dialog.close(); leave(); }, fill: UI.redDark },
+        { label: 'Weiterspielen', onPress: () => this.dialog.close() },
+      ],
+    });
   }
 
   /**
@@ -252,10 +272,12 @@ export class BuildScene {
       return;
     }
     if (!this.running) {
+      if (this.managed) return;
       for (const b of [this.againButton, this.backButton]) if (b.handle(e)) return;
       return;
     }
     if (this.dialog.open) { this.dialog.handle(e); return; }
+    if (this.tutorial.handle(e) || (this.onMenu && this.menuButton.handle(e))) return;
     if (this.pending && e.id === this.pending.pointer) { this.pendingPointer(e); return; }
     const p = this.placer;
     const extra = [this.okButton, this.noButton, this.doneButton, this.inventoryButton];

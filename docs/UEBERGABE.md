@@ -1,6 +1,6 @@
 # Übergabe: So geht es weiter
 
-Stand: 2026-12-14 · Prompts 1–15 erledigt · Arbeitszweig `claude/magical-brown-1twinr`
+Stand: 2026-12-14 · Prompts 1–17 erledigt · Arbeitszweig `claude/magical-brown-1twinr`
 
 ## Für wen
 
@@ -18,12 +18,14 @@ Für alle, die mit Claude Code an Kobold-Raid weiterbauen. Claude liest zuerst
 
 ## Prüfen
 
-- `npm test` – alle Tests (muss «Alle 13 Testdateien bestanden.» melden)
+- `npm test` – alle Tests (muss «Alle 15 Testdateien bestanden.» melden)
 - `npm run check` – Konfiguration
 - `npm run layouts` – Kobold-Layouts im Zielbereich
 - `npm run bots` – 1000 Bot-Matches, schreibt `docs/balance-report.md` (~40 s)
 - Im Browser: `python3 -m http.server` im Repo, dann `index.html` öffnen.
-  Sandbox → «Pfad-Test», «Kampf-Test» (→ «Echter Kampf ▶»), «Galerie» (mit Knopf «Effekte»), «Bauphase testen».
+  Titel → «Einzelspieler» (Match gegen die KI). Sandbox erscheint erst im
+  Entwicklermodus: 5× aufs Logo tippen. Dort «Pfad-Test», «Kampf-Test»
+  (→ «Echter Kampf ▶»), «Galerie» (mit Knopf «Effekte»), «Bauphase testen».
 
 ## Was fertig ist
 
@@ -36,6 +38,8 @@ Für alle, die mit Claude Code an Kobold-Raid weiterbauen. Claude liest zuerst
 | Geschosse und Effekte (nur aus `battle.events`) | `src/render/fx/` |
 | Kampf-Szene für echte Spiele (Eingaben nur über `inputSink`) | `src/ui/battle-*.js`, `src/ui/input-sink.js` |
 | Bauphase (Änderungen nur über `actionSink.apply`) | `src/ui/build-*.js`, `src/ui/panels/`, `src/ui/action-sink.js` |
+| Einzelspieler-Match: Dirigent, KI-Seite, Hintergrund-Kämpfe, Speichern | `src/ui/match-*.js`, `src/ui/battle-jobs.js` |
+| Titel, Optionen, Zwischenkarten, Match-Ende, Einstellungen | `src/ui/title-scene.js`, `src/ui/match-*-scene.js`, `src/ui/settings-scene.js` |
 | Debug-Szenen und Galerie | `src/ui/` |
 
 ## Offen
@@ -44,6 +48,5 @@ Für alle, die mit Claude Code an Kobold-Raid weiterbauen. Claude liest zuerst
   (84 %), masse und luft zu selten; 3-Sterne-Quote im PvP 40 % (Ziel < 15 %);
   Heiler, Greif und Steingolem werden von den Bots nie gebaut, weil Matches vor
   Kaserne 5–6 enden.
-- **Noch nicht gebaut**: echtes Hauptmenü und Dorf-Ansicht zum Bauen,
-  Multiplayer über Firebase (`src/net/`, dafür einen NetInputSink wie in
+- **Noch nicht gebaut**: Multiplayer über Firebase (`src/net/`, dafür einen NetInputSink wie in
   `src/ui/input-sink.js` beschrieben), Sound (`src/audio/`).

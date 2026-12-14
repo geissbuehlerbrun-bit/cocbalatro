@@ -206,7 +206,7 @@ export class BattleScene {
 
   /** «Weiter»: zurück zum Aufrufer. */
   finish() {
-    const summary = { result: this.battle.result, info: this.card.info };
+    const summary = { result: this.battle.result, info: this.card.info, inputs: this.battle.inputs };
     this.card.hide();
     if (this.setup.onDone) this.setup.onDone(summary);
     else this.scenes.go('sandbox');

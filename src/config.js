@@ -410,6 +410,28 @@ export const CONFIG = deepFreeze({
     sandbox: { gold: 5000, energy: 5000, townHall: 3, botReadyAfterMs: 3000 },
   },
 
+  // Einzelspieler gegen die KI (Prompt 17): KI-Verhalten und Ablauf,
+  // keine SPEC-Zahlen (die Phasen-Timer stehen oben unter timers)
+  singlePlayer: {
+    playerId: 1,
+    aiId: 2,
+    // attack = Schwierigkeit der Angriffs-KI in Prozent (0.3 → 30)
+    // strategy: 'zufall' = jede Bauphase neu ausgelost (schlecht),
+    //           'fest' = einmal ausgelost, 'konter' = beste gegen das letzte Spieler-Dorf
+    difficulties: {
+      leicht: { label: 'Leicht', attack: 30, strategy: 'zufall' },
+      mittel: { label: 'Mittel', attack: 60, strategy: 'fest' },
+      schwer: { label: 'Schwer', attack: 90, strategy: 'konter' },
+    },
+    defaultDifficulty: 'mittel',
+    aiReadySeconds: { min: 10, max: 30 }, // KI drückt «Bereit» nach so vielen Sekunden
+    cardMs: 2200, // Zwischenkarten
+    jobBudgetMs: 6, // Rechenzeit pro Logik-Tick für KI-Kämpfe im Hintergrund
+    jobStepsPerCheck: 20, // Kampf-Ticks zwischen zwei Zeitmessungen
+    devTaps: 5, // so oft aufs Logo tippen schaltet den Entwicklermodus um
+    devTapWindowMs: 2500,
+  },
+
   // Bedienung (technische Werte, keine SPEC-Zahlen)
   input: {
     longPressMs: 500,

@@ -17,6 +17,10 @@ import { DebugPathScene } from './ui/debug-path.js';
 import { DebugBattleScene } from './ui/debug-battle.js';
 import { GalleryScene } from './ui/gallery-scene.js';
 import { BattleScene } from './ui/battle-scene.js';
+import { MatchCardScene } from './ui/match-card-scene.js';
+import { MatchOptionsScene } from './ui/match-options-scene.js';
+import { MatchEndScene } from './ui/match-end-scene.js';
+import { SettingsScene } from './ui/settings-scene.js';
 
 const TICK_MS = 1000 / CONFIG.battle.ticksPerSecond;
 
@@ -47,6 +51,10 @@ function boot() {
   scenes.add('gallery', new GalleryScene(scenes));
   scenes.add('battle', new BattleScene(scenes));
   scenes.add('build', new BuildScene(scenes));
+  scenes.add('match-card', new MatchCardScene(scenes));
+  scenes.add('match-options', new MatchOptionsScene(scenes));
+  scenes.add('match-end', new MatchEndScene(scenes));
+  scenes.add('settings', new SettingsScene(scenes));
   scenes.go('title');
   // Für automatische Browser-Tests (tools/, Playwright): Szenen von aussen lesbar
   /** @type {any} */ (window).koboldRaid = { scenes };

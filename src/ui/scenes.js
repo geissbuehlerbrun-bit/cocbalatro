@@ -27,6 +27,8 @@ export class SceneManager {
     this.currentName = '';
     /** @type {import('../render/canvas.js').View} */
     this.view = { width: 0, height: 0, scale: 1, pixelRatio: 1 };
+    /** @type {{tick: () => void} | null} läuft unabhängig von der Szene mit (Match-Controller) */
+    this.ticker = null;
   }
 
   /**
@@ -54,6 +56,7 @@ export class SceneManager {
 
   /** Ein Logik-Tick der aktiven Szene. */
   tick() {
+    this.ticker?.tick();
     this.current?.tick?.();
   }
 

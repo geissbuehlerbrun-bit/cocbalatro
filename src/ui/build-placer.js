@@ -34,6 +34,7 @@ const UNDO_MAX = 20;
  * @property {Array<{id: number, type: string, level: number, dx: number, dy: number}>} parts  (move)
  * @property {boolean} released  Finger losgelassen (neues Gebäude: Häkchen zeigen)
  * @property {number} [inventoryId] Gebäude aus dem Inventar (Häkchen = gratis platzieren)
+ * @property {boolean} [tutorial] Gratis-Kanone des Tutorials (Häkchen = tutorialPlace)
  */
 
 export class BuildPlacer {
@@ -191,12 +192,13 @@ export class BuildPlacer {
     const h = this.held;
     if (!h || h.kind !== 'new') return;
     if (!this.heldOk()) { this.host.toast('Der Platz ist besetzt.'); return; }
-    const r = h.inventoryId !== undefined
-      ? this.host.sink.apply({ type: 'move', id: h.inventoryId, x: h.x, y: h.y })
-      : this.host.sink.apply({ type: 'placeNew', building: h.type, x: h.x, y: h.y });
+    let action = { type: 'placeNew', building: h.type, x: h.x, y: h.y };
+    if (h.inventoryId !== undefined) action = { type: 'move', id: h.inventoryId, x: h.x, y: h.y };
+    if (h.tutorial) action = { type: 'tutorialPlace', x: h.x, y: h.y };
+    const r = this.host.sink.apply(action);
     if (!r.ok) { this.host.toast(r.reason ?? 'Geht nicht.'); return; }
     this.host.onPlaced?.(h.inventoryId !== undefined ? [h.inventoryId] : []);
-    if (h.type === 'mauer' && h.inventoryId === undefined) {
+    if (h.type === 'mauer' && h.inventoryId === undefined && !h.tutorial) {
       this.wallTool = true;
       this.held = null;
       this.host.toast('Ziehe mit dem Finger eine Mauer-Linie', false);
