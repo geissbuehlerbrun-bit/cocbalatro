@@ -14,6 +14,7 @@ export class SandboxScene {
   constructor(scenes) {
     this.scenes = scenes;
     this.backButton = new Button('Zurück', () => scenes.go('title'));
+    this.pathButton = new Button('Pfad-Test', () => scenes.go('debug-path'));
     this.ticks = 0;
     this.boxX = 0;
     this.prevBoxX = 0;
@@ -27,6 +28,7 @@ export class SandboxScene {
     this.prevBoxX = 0;
     this.pointers = [];
     this.backButton.pressedBy = null;
+    this.pathButton.pressedBy = null;
   }
 
   tick() {
@@ -39,7 +41,7 @@ export class SandboxScene {
 
   /** @param {import('./pointer.js').GamePointerEvent} e */
   onPointer(e) {
-    if (this.backButton.handle(e)) return;
+    if (this.backButton.handle(e) || this.pathButton.handle(e)) return;
     this.pointers = e.type === 'up' || e.type === 'cancel'
       ? e.pointers.filter((p) => p.id !== e.id)
       : e.pointers;
@@ -87,5 +89,7 @@ export class SandboxScene {
 
     this.backButton.place(width - 70, 32, 110, 36);
     this.backButton.render(ctx);
+    this.pathButton.place(width - 70, height - 32, 110, 36);
+    this.pathButton.render(ctx);
   }
 }

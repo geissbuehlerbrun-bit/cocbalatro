@@ -319,7 +319,8 @@ export const CONFIG = deepFreeze({
     deployHoldPerSecond: 5,
     spawnDelayTicks: 5,
     pathDirections: 8,
-    detourFactor: 3,
+    detourFactor: 3, // Weg länger als 3 × Luftlinie → Mauer angreifen
+    pathNodeLimit: 2000, // max. untersuchte Felder pro A*-Aufruf
     stars: { percentStar: 50, fullPercent: 100 },
   },
 
@@ -328,6 +329,13 @@ export const CONFIG = deepFreeze({
     wallCrackPct: 50,
     wallCrumblePct: 25,
     pingSeconds: 3,
+  },
+
+  // Bedienung (technische Werte, keine SPEC-Zahlen)
+  input: {
+    longPressMs: 500,
+    doubleTapMs: 300,
+    tapMoveTolerance: 8, // Spieleinheiten, die ein Tipp wackeln darf
   },
 
   // SPEC 12 – Netzwerk und Determinismus
