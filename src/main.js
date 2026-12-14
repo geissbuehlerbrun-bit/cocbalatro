@@ -14,6 +14,7 @@ import { TitleScene } from './ui/title-scene.js';
 import { SandboxScene } from './ui/sandbox-scene.js';
 import { DebugPathScene } from './ui/debug-path.js';
 import { DebugBattleScene } from './ui/debug-battle.js';
+import { GalleryScene } from './ui/gallery-scene.js';
 
 const TICK_MS = 1000 / CONFIG.battle.ticksPerSecond;
 
@@ -41,6 +42,7 @@ function boot() {
   scenes.add('sandbox', new SandboxScene(scenes));
   scenes.add('debug-path', new DebugPathScene(scenes));
   scenes.add('debug-battle', new DebugBattleScene(scenes));
+  scenes.add('gallery', new GalleryScene(scenes));
   scenes.go('title');
 
   startLoop(canvasView, scenes);

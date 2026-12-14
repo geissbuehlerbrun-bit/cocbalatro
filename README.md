@@ -56,7 +56,8 @@ npm run bots      # Bot-Test: 1000 Matches Round-Robin → docs/balance-report.m
 | Ordner | Inhalt |
 |---|---|
 | `src/core` | deterministische Spiellogik (kein DOM, kein Zufall, keine Gleitkommazahlen) |
-| `src/render` | Zeichnen |
+| `src/render` | Zeichnen (Iso-Ansicht, Kamera, Boden, Effekte) |
+| `src/render/buildings` | Pixel-Art aller Gebäude, eine Datei pro Gruppe (Galerie: Sandbox → «Galerie») |
 | `src/ui` | Bedienung und Szenen |
 | `src/net` | Netzwerk (Firebase) |
 | `src/audio` | Sound |

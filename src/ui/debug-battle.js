@@ -79,6 +79,8 @@ export class DebugBattleScene {
     this.renderer = new SceneRenderer(7);
     this.cameraReady = false;
     this.renderer.camera.onTap = (px, py) => this.deployAt(px, py);
+    // Langes Drücken: Info-Blase (Name, Stufe, HP) zum Gebäude
+    this.renderer.camera.onLongPress = (px, py) => { this.renderer.showInfoAt(px, py); };
     this.start();
   }
 

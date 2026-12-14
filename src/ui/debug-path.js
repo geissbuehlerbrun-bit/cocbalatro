@@ -15,6 +15,7 @@ import { computePath, pathCost } from '../core/pathfinding.js';
 import { toFP } from '../core/fixed.js';
 import { SceneRenderer } from '../render/scene-renderer.js';
 import { fieldToIso, screenToWorld, diamondPath } from '../render/iso.js';
+import { wallArms } from '../render/scene-items.js';
 
 const TARGET_ID = 1;
 const FIRST_WALL_ID = 100;
@@ -243,8 +244,12 @@ export class DebugPathScene {
     ctx.beginPath();
     ctx.ellipse(s.x + 1, s.y + 1, 6, 3, 0, 0, Math.PI * 2);
     ctx.fill();
+    // Mauern verbinden sich mit ihren Nachbarn (Autotiling)
+    const walls = new Set(items.filter(({ b }) => b.type === 'mauer').map(({ b }) => `${b.x},${b.y}`));
+    const levelAt = (/** @type {number} */ x, /** @type {number} */ y) => (walls.has(`${x},${y}`) ? 1 : 0);
     for (const { b } of items) {
-      r.building(ctx, { id: b.id, type: b.type, level: 1, x: b.x, y: b.y, size: b.size });
+      r.building(ctx, { id: b.id, type: b.type, level: 1, x: b.x, y: b.y, size: b.size, team: 'rot',
+        ...(b.type === 'mauer' ? { arms: wallArms(levelAt, b.x, b.y, 1) } : {}) });
     }
     ctx.fillStyle = COLORS.start;
     ctx.beginPath();

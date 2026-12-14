@@ -11,29 +11,24 @@
 import { CONFIG } from '../config.js';
 import { FP } from '../core/fixed.js';
 import { BORDER } from '../core/grid.js';
+import { buildingStats } from '../core/village-stats.js';
 import { Camera } from './camera.js';
 import { GroundLayer } from './ground.js';
-import { applyCamera, depthKey, fieldToIso, sortByDepth } from './iso.js';
+import { applyCamera, depthKey, fieldToIso, screenToWorld, sortByDepth, worldToScreen } from './iso.js';
 import { SpriteCache, makeCanvas } from './sprites.js';
-import {
-  AIR_HEIGHT, buildingHeight, buildingSpriteSize, drawBuildingFn, drawTroopFn, troopRadius,
-} from './placeholders.js';
+import { AIR_HEIGHT, drawTroopFn, troopRadius } from './placeholders.js';
+import { BuildingArtist } from './building-renderer.js';
+import { artHeight } from './buildings/index.js';
+import { LAYER, collectShots, collectTrapFx, drawEffects } from './battle-fx.js';
+import { battleItems, scanRecent, villageItems } from './scene-items.js';
 
-/** Ebenen bei gleicher Tiefe: Gebäude vor Truppe vor Geschoss. */
-const LAYER = Object.freeze({ building: 1, troop: 2, shot: 3 });
 const BACKGROUND = '#1f2a16';
+/** So lange bleibt die Info-Blase nach dem langen Drücken stehen (ms). */
+const INFO_MS = 3500;
 
 /**
- * @typedef {object} DrawBuilding
- * @property {number} id
- * @property {string} type
- * @property {number} level
- * @property {number} x Feld-Koordinate (mit Rand)
- * @property {number} y
- * @property {number} size
- * @property {boolean} [ruin]
- * @property {number} [hpFrac] 0..1, nur wenn beschädigt
- * @property {boolean} [highlight]
+ * @typedef {import('./building-renderer.js').ArtItem & {hp?: number, maxHp?: number}} DrawBuilding
+ * hp/maxHp in HP (nicht ×100); Lebensbalken nur, wenn beschädigt.
  */
 
 export class SceneRenderer {
@@ -42,13 +37,23 @@ export class SceneRenderer {
     this.camera = new Camera();
     this.ground = new GroundLayer(seed);
     this.sprites = new SpriteCache();
+    this.artist = new BuildingArtist(this.sprites);
+    /** letzte Richtung der drehbaren Aufbauten je Gebäude */
+    /** @type {Map<number, number>} */
+    this.dirs = new Map();
+    /** zuletzt gezeichnete Gebäude (für das lange Drücken) */
+    /** @type {DrawBuilding[]} */
+    this.lastItems = [];
+    /** @type {{item: DrawBuilding, until: number} | null} */
+    this.info = null;
     /** @type {{key: string, canvas: any} | null} */
     this.atmosphere = null;
     this.lastFrame = performance.now();
     this.time = 0;
     /** Bilder pro Sekunde (gleitender Mittelwert, für die Anzeige) */
     this.fps = 60;
-    this.showLabels = true;
+    /** Namen über den Gebäuden (nur Debug, die Pixel-Art ist erkennbar genug) */
+    this.showLabels = false;
   }
 
   /** Kamera-Update einmal pro Bild (Trägheit, Fahrten). */
@@ -65,8 +70,9 @@ export class SceneRenderer {
    * Gemeinsamer Rahmen: Ausschnitt, Kamera, Boden, dann draw(ctx), dann Atmosphäre.
    * @param {CanvasRenderingContext2D} ctx
    * @param {(ctx: CanvasRenderingContext2D) => void} drawWorld
+   * @param {boolean} [ground] Spielfeld-Boden zeichnen (Galerie: nein)
    */
-  withWorld(ctx, drawWorld) {
+  withWorld(ctx, drawWorld, ground = true) {
     const cam = this.camera;
     const v = cam.viewport;
     ctx.save();
@@ -78,10 +84,11 @@ export class SceneRenderer {
     ctx.save();
     applyCamera(ctx, cam);
     ctx.imageSmoothingEnabled = false;
-    this.ground.draw(ctx, cam.zoom);
+    if (ground) this.ground.draw(ctx, cam.zoom);
     drawWorld(ctx);
     ctx.restore();
     this.drawAtmosphere(ctx);
+    this.drawInfo(ctx);
     ctx.restore();
   }
 
@@ -91,25 +98,15 @@ export class SceneRenderer {
    * @param {any} battle aus core/battle.js
    * @param {Map<number, {x: number, y: number}>} prev Truppen-Positionen vor dem letzten Tick
    * @param {number} alpha 0..1
-   * @param {{redZone?: boolean, extra?: (ctx: CanvasRenderingContext2D) => void}} [opts]
+   * @param {{redZone?: boolean, extra?: (ctx: CanvasRenderingContext2D) => void,
+   *   team?: import('./palette.js').TeamColor}} [opts] team = Bannerfarbe des Verteidigers
    */
   renderBattle(ctx, battle, prev, alpha, opts = {}) {
     this.withWorld(ctx, (c) => {
       if (opts.redZone !== false && !battle.ended) this.ground.drawRedZone(c, battle.grid.deployMask(), this.time);
       opts.extra?.(c);
-      /** @type {Array<{depth: number, layer: number, draw: () => void}>} */
+      /** @type {import('./battle-fx.js').DrawEntry[]} */
       const list = [];
-      for (const b of battle.buildings) {
-        if (b.isTrap && !b.triggered) continue; // für den Angreifer unsichtbar
-        if (b.hidden && !b.revealed) continue;
-        if (b.isTrap && !b.alive) continue;
-        const item = /** @type {DrawBuilding} */ ({
-          id: b.id, type: b.type, level: b.level, x: b.x, y: b.y, size: b.size, ruin: !b.alive && !b.isWall,
-          hpFrac: b.alive && b.hp100 < b.maxHp100 ? b.hp100 / b.maxHp100 : undefined,
-        });
-        if (!b.alive && b.isWall) continue;
-        list.push({ depth: depthKey(b.x, b.y, b.size), layer: LAYER.building, draw: () => this.building(c, item) });
-      }
       /** @type {Map<number, {x: number, y: number, air: boolean}>} */
       const pos = new Map();
       for (const t of battle.troops) {
@@ -122,9 +119,22 @@ export class SceneRenderer {
         list.push({ depth: depthKey(fx, fy) + (t.air ? 0.5 : 0), layer: LAYER.troop,
           draw: () => this.troop(c, t.type, fx, fy, t.air, hp, t.state === 'spawning') });
       }
-      this.collectShots(battle, alpha, pos, list, c);
-      for (const item of sortByDepth(list)) item.draw();
-      this.drawEffects(c, battle);
+      const now = battle.tick + alpha;
+      const recent = scanRecent(battle, 30);
+      const items = battleItems(battle, now, recent, pos, this.dirs, this.time, opts.team);
+      /** @type {DrawBuilding[]} */
+      const drawn = [];
+      for (const it of items) {
+        const b = battle.buildingById.get(it.id);
+        const item = /** @type {DrawBuilding} */ ({ ...it, hp: b.hp100 / 100, maxHp: b.maxHp100 / 100 });
+        if (!it.ruin && it.rubbleMs === undefined) drawn.push(item);
+        list.push({ depth: depthKey(it.x, it.y, it.size), layer: LAYER.building, draw: () => this.building(c, item) });
+      }
+      this.lastItems = drawn;
+      collectShots(battle, alpha, pos, list, c);
+      collectTrapFx(battle, now, recent.traps, list, c);
+      for (const entry of sortByDepth(list)) entry.draw();
+      drawEffects(c, battle);
     });
   }
 
@@ -132,7 +142,8 @@ export class SceneRenderer {
    * Dorf in der Bauphase zeichnen (Dorf-Koordinaten → Feld + BORDER).
    * @param {CanvasRenderingContext2D} ctx
    * @param {{buildings: Array<{id: number, type: string, level: number, x: number | null, y: number | null}>}} village
-   * @param {{grid?: boolean, held?: {x: number, y: number, size: number, ok: boolean} | null}} [opts]
+   * @param {{grid?: boolean, held?: {x: number, y: number, size: number, ok: boolean} | null,
+   *   team?: import('./palette.js').TeamColor, fill?: (b: any) => number}} [opts] fill: Füllstand 0..4 der Lager
    *   held in Dorf-Koordinaten
    */
   renderVillage(ctx, village, opts = {}) {
@@ -141,30 +152,29 @@ export class SceneRenderer {
         const h = opts.held ? { ...opts.held, x: opts.held.x + BORDER, y: opts.held.y + BORDER } : null;
         this.ground.drawBuildGrid(c, this.camera.zoom, h);
       }
-      const list = village.buildings.filter((b) => b.x !== null && b.y !== null).map((b) => {
-        const size = CONFIG.buildings[b.type].size;
-        const item = { id: b.id, type: b.type, level: b.level, x: /** @type {number} */ (b.x) + BORDER,
-          y: /** @type {number} */ (b.y) + BORDER, size };
-        return { depth: depthKey(item.x, item.y, size), layer: LAYER.building, draw: () => this.building(c, item) };
+      const items = villageItems(village, { team: opts.team, fill: opts.fill, t: this.time }).map((it) => {
+        const max = CONFIG.buildings[it.type].category === 'trap' ? 0 : buildingStats(it.type, it.level).hp100 / 100;
+        return /** @type {DrawBuilding} */ ({ ...it, hp: max, maxHp: max });
       });
-      for (const item of sortByDepth(list)) item.draw();
+      this.lastItems = items;
+      const list = items.map((item) => ({ depth: depthKey(item.x, item.y, item.size), layer: LAYER.building,
+        draw: () => this.building(c, item) }));
+      for (const entry of sortByDepth(list)) entry.draw();
     });
   }
 
   /**
-   * Gebäude (Sprite aus dem Cache) plus Lebensbalken und Name.
+   * Gebäude (Pixel-Art) plus Lebensbalken (nur wenn beschädigt) und Name.
    * @param {CanvasRenderingContext2D} ctx
    * @param {DrawBuilding} b
    */
   building(ctx, b) {
-    const { w, h, ax, ay } = buildingSpriteSize(b.type);
-    const anchor = fieldToIso(b.x, b.y);
-    const key = `${b.type}_${b.level}${b.ruin ? '_ruine' : ''}`;
-    this.sprites.drawSprite(ctx, key, drawBuildingFn(b.type, b.level, Boolean(b.ruin)), w, h,
-      anchor.x, anchor.y, this.camera.zoom, ax, ay);
-    if (b.ruin) return;
-    const top = fieldToIso(b.x + b.size / 2, b.y + b.size / 2, buildingHeight(b.type));
-    if (b.hpFrac !== undefined) this.hpBar(ctx, top.x, top.y - 6, Math.max(10, b.size * 7), b.hpFrac);
+    this.artist.draw(ctx, b, this.time);
+    if (b.ruin || b.rubbleMs !== undefined) return;
+    const top = fieldToIso(b.x + b.size / 2, b.y + b.size / 2, artHeight(b.type, b.level));
+    if (b.hp !== undefined && b.maxHp && b.hp < b.maxHp) {
+      this.hpBar(ctx, top.x, top.y - 6, Math.max(10, b.size * 7), b.hp / b.maxHp);
+    }
     const cat = CONFIG.buildings[b.type].category;
     if (this.showLabels && cat !== 'wall' && cat !== 'trap' && this.camera.zoom >= 0.75) {
       const size = 7 / Math.max(1, this.camera.zoom * 0.9);
@@ -172,10 +182,68 @@ export class SceneRenderer {
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = 'rgba(30, 18, 8, 0.75)';
-      ctx.fillText(CONFIG.buildings[b.type].name, top.x + 0.6, top.y + b.size * 4 + 0.6);
+      ctx.fillText(CONFIG.buildings[b.type].name, top.x + 0.6, top.y - 12 + 0.6);
       ctx.fillStyle = '#fff4dc';
-      ctx.fillText(CONFIG.buildings[b.type].name, top.x, top.y + b.size * 4);
+      ctx.fillText(CONFIG.buildings[b.type].name, top.x, top.y - 12);
     }
+  }
+
+  /**
+   * Langes Drücken: Gebäude unter dem Finger suchen und Info-Blase zeigen.
+   * @param {number} px @param {number} py Spielkoordinaten
+   * @returns {boolean} getroffen
+   */
+  showInfoAt(px, py) {
+    const w = screenToWorld(px, py, this.camera);
+    const fx = Math.floor(w.x);
+    const fy = Math.floor(w.y);
+    // vorderstes Gebäude zuerst (höchste Tiefe)
+    const hit = [...this.lastItems]
+      .sort((a, b) => depthKey(b.x, b.y, b.size) - depthKey(a.x, a.y, a.size))
+      .find((b) => fx >= b.x && fx < b.x + b.size && fy >= b.y && fy < b.y + b.size);
+    this.info = hit ? { item: hit, until: performance.now() + INFO_MS } : null;
+    return Boolean(hit);
+  }
+
+  /**
+   * Info-Blase (Name, Stufe, HP) über dem gewählten Gebäude, in Bildschirm-Koordinaten.
+   * @param {CanvasRenderingContext2D} ctx
+   */
+  drawInfo(ctx) {
+    if (!this.info) return;
+    if (performance.now() > this.info.until) {
+      this.info = null;
+      return;
+    }
+    const b = this.lastItems.find((it) => it.id === this.info?.item.id) ?? this.info.item;
+    const def = CONFIG.buildings[b.type];
+    const p = worldToScreen(b.x + b.size / 2, b.y + b.size / 2, artHeight(b.type, b.level) + 10, this.camera);
+    const lines = [def.name, `Stufe ${b.level}`];
+    if (b.maxHp) lines.push(`HP ${Math.ceil(b.hp ?? b.maxHp)} / ${Math.round(b.maxHp)}`);
+    ctx.font = 'bold 12px system-ui, sans-serif';
+    const w = Math.max(...lines.map((l) => ctx.measureText(l).width)) + 16;
+    const h = lines.length * 15 + 8;
+    const v = this.camera.viewport;
+    const x = Math.round(Math.min(v.x + v.w - w - 4, Math.max(v.x + 4, p.x - w / 2)));
+    const y = Math.round(Math.max(v.y + 4, p.y - h - 8));
+    ctx.fillStyle = 'rgba(30, 18, 8, 0.92)';
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = '#f2c94c';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+    ctx.beginPath();
+    ctx.moveTo(p.x - 5, y + h);
+    ctx.lineTo(p.x, y + h + 6);
+    ctx.lineTo(p.x + 5, y + h);
+    ctx.fillStyle = 'rgba(30, 18, 8, 0.92)';
+    ctx.fill();
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    lines.forEach((l, i) => {
+      ctx.fillStyle = i === 0 ? '#fff4dc' : '#e8d6b0';
+      ctx.font = i === 0 ? 'bold 12px system-ui, sans-serif' : '11px system-ui, sans-serif';
+      ctx.fillText(l, x + 8, y + 5 + i * 15);
+    });
   }
 
   /**
@@ -199,103 +267,6 @@ export class SceneRenderer {
       ground.x, ground.y - lift, this.camera.zoom, size / 2, size / 2);
     ctx.globalAlpha = 1;
     if (hpFrac !== undefined) this.hpBar(ctx, ground.x, ground.y - lift - r - 3, 2 * r + 2, hpFrac);
-  }
-
-  /**
-   * Geschosse der Verteidigung und der Truppen (Katapult) als Zeichenobjekte,
-   * interpoliert zwischen Abschuss und Einschlag.
-   * @param {any} battle
-   * @param {number} alpha
-   * @param {Map<number, {x: number, y: number, air: boolean}>} pos
-   * @param {Array<{depth: number, layer: number, draw: () => void}>} list
-   * @param {CanvasRenderingContext2D} ctx
-   */
-  collectShots(battle, alpha, pos, list, ctx) {
-    const now = battle.tick + alpha;
-    for (const p of battle.defenseProjectiles) {
-      const b = battle.buildingById.get(p.from);
-      if (!b) continue;
-      const flight = Math.max(1, CONFIG.buildings[p.type].projectileTicks);
-      const k = Math.min(1, Math.max(0, (now - (p.impactTick - flight)) / flight));
-      const target = p.targetId !== null ? pos.get(p.targetId) : null;
-      const tx = target ? target.x : p.x / FP;
-      const ty = target ? target.y : p.y / FP;
-      const th = target?.air ? AIR_HEIGHT : 4;
-      const sx = b.x + b.size / 2;
-      const sy = b.y + b.size / 2;
-      const arc = p.type === 'moerser' ? 50 : 0;
-      this.pushShot(list, ctx, sx, sy, buildingHeight(b.type), tx, ty, th, k, arc, p.type === 'moerser' ? 3 : 2);
-    }
-    const catapult = CONFIG.troops.katapult.projectileTicks;
-    for (const p of battle.projectiles) {
-      const from = pos.get(p.from);
-      if (!from) continue;
-      const k = Math.min(1, Math.max(0, (now - (p.impactTick - catapult)) / catapult));
-      this.pushShot(list, ctx, from.x, from.y, 6, p.x / FP, p.y / FP, 4, k, 40, 3);
-    }
-  }
-
-  /**
-   * @param {Array<{depth: number, layer: number, draw: () => void}>} list
-   * @param {CanvasRenderingContext2D} ctx
-   * @param {number} sx @param {number} sy @param {number} sh Start (Feld + Höhe)
-   * @param {number} tx @param {number} ty @param {number} th Ziel
-   * @param {number} k Fortschritt 0..1
-   * @param {number} arc Bogenhöhe
-   * @param {number} size Kunst-Pixel
-   */
-  pushShot(list, ctx, sx, sy, sh, tx, ty, th, k, arc, size) {
-    const fx = sx + (tx - sx) * k;
-    const fy = sy + (ty - sy) * k;
-    const h = sh + (th - sh) * k + Math.sin(Math.PI * k) * arc;
-    list.push({ depth: depthKey(fx, fy), layer: LAYER.shot, draw: () => {
-      const p = fieldToIso(fx, fy, h);
-      ctx.fillStyle = 'rgba(255, 200, 90, 0.35)';
-      ctx.fillRect(p.x - size, p.y - size, size * 2, size * 2);
-      ctx.fillStyle = '#fff1b8';
-      ctx.fillRect(Math.round(p.x - size / 2), Math.round(p.y - size / 2), size, size);
-    } });
-  }
-
-  /**
-   * Kurze Effekte aus den Ereignissen (Blitz, Flammen, Einschläge).
-   * @param {CanvasRenderingContext2D} ctx
-   * @param {any} battle
-   */
-  drawEffects(ctx, battle) {
-    // Ereignisse sind nach Tick geordnet: nur das Ende der Liste ansehen
-    for (let i = battle.events.length - 1; i >= 0; i--) {
-      const e = battle.events[i];
-      if (e.tick < battle.tick - 2) break;
-      if (e.t === 'shoot' && e.flightTicks === 0) {
-        const b = battle.buildingById.get(e.from);
-        if (!b) continue;
-        const a = fieldToIso(b.x + b.size / 2, b.y + b.size / 2, buildingHeight(b.type));
-        const t = fieldToIso(e.x / FP, e.y / FP, 6);
-        ctx.strokeStyle = 'rgba(200, 190, 255, 0.9)';
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.moveTo(a.x, a.y);
-        ctx.lineTo((a.x + t.x) / 2 + 3, (a.y + t.y) / 2 - 2);
-        ctx.lineTo(t.x, t.y);
-        ctx.stroke();
-      } else if (e.t === 'impact' && e.r > 0) {
-        const p = fieldToIso(e.x / FP, e.y / FP);
-        const r = (e.r / FP) * (CONFIG.view.iso.tileWidth / 2);
-        ctx.fillStyle = 'rgba(255, 160, 60, 0.35)';
-        ctx.beginPath();
-        ctx.ellipse(p.x, p.y, r, r / 2, 0, 0, Math.PI * 2);
-        ctx.fill();
-      } else if (e.t === 'flame') {
-        const b = battle.buildingById.get(e.from);
-        if (!b) continue;
-        const c = fieldToIso(b.x + b.size / 2, b.y + b.size / 2, 8);
-        ctx.fillStyle = 'rgba(255, 120, 40, 0.45)';
-        ctx.beginPath();
-        ctx.arc(c.x, c.y, 10, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
   }
 
   /**

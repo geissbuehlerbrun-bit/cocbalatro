@@ -11,7 +11,7 @@ import { CONFIG } from '../config.js';
 
 const STAGES = CONFIG.view.spriteZoomStages;
 /** Höchstens so viele Bilder im Cache; danach fliegen die ältesten raus. */
-const MAX_ENTRIES = 600;
+const MAX_ENTRIES = 1500;
 
 /**
  * Feste Auflösungsstufe für einen Kamera-Zoom: die kleinste Stufe, die
@@ -105,6 +105,33 @@ export class SpriteCache {
   drawSprite(ctx, key, drawFn, w, h, x, y, zoom, ax = w / 2, ay = h) {
     const sprite = this.get(key, drawFn, w, h, zoomStage(zoom));
     ctx.drawImage(sprite.canvas, x - ax, y - ay, w, h);
+  }
+
+  /**
+   * Pixel-Art-Sprite: einmal in Kunst-Pixeln (1×) gezeichnet; beim Zeichnen
+   * vergrössert der Haupt-Canvas ohne Glättung (Nächster Nachbar), so bleiben
+   * die Kunst-Pixel bei jedem Zoom scharf und gleich gross.
+   * @param {string} key
+   * @param {(ctx: CanvasRenderingContext2D, w: number, h: number) => void} drawFn
+   * @param {number} w @param {number} h
+   * @returns {Sprite}
+   */
+  art(key, drawFn, w, h) {
+    return this.get(`px:${key}`, drawFn, w, h, 1);
+  }
+
+  /**
+   * Pixel-Art-Sprite mit Anker zeichnen (ctx mit Kamera-Transformation).
+   * @param {CanvasRenderingContext2D} ctx
+   * @param {string} key
+   * @param {(ctx: CanvasRenderingContext2D, w: number, h: number) => void} drawFn
+   * @param {number} w @param {number} h
+   * @param {number} x @param {number} y Welt-Anker
+   * @param {number} ax @param {number} ay Anker im Sprite
+   */
+  drawArt(ctx, key, drawFn, w, h, x, y, ax, ay) {
+    const sprite = this.art(key, drawFn, w, h);
+    ctx.drawImage(sprite.canvas, Math.round(x - ax), Math.round(y - ay), w, h);
   }
 
   clear() {

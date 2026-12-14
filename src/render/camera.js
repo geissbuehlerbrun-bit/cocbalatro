@@ -49,6 +49,9 @@ export class Camera {
     this.onDoubleTap = () => this.centerOnVillage();
     /** @type {(px: number, py: number) => void} */
     this.onLongPress = () => {};
+    /** Optionaler Bereich der Bildmitte in Welt-Koordinaten (sonst das Dorf). */
+    /** @type {{x0: number, y0: number, x1: number, y1: number} | null} */
+    this.bounds = null;
   }
 
   /**
@@ -82,8 +85,23 @@ export class Camera {
     return Math.min(CAM.zoomMax, Math.max(CAM.zoomMin, z));
   }
 
-  /** Bildmitte auf das Dorf (26 × 26) begrenzen. */
+  /**
+   * Bildmitte auf das Dorf (26 × 26) begrenzen – oder, wenn bounds gesetzt
+   * ist (Galerie), auf dieses Rechteck in Welt-Koordinaten.
+   */
   clamp() {
+    if (this.bounds) {
+      const b = this.bounds;
+      const x = Math.min(b.x1, Math.max(b.x0, this.x));
+      const y = Math.min(b.y1, Math.max(b.y0, this.y));
+      if (x !== this.x || y !== this.y) {
+        this.x = x;
+        this.y = y;
+        this.vx = 0;
+        this.vy = 0;
+      }
+      return;
+    }
     const f = isoToField(this.x, this.y);
     const lo = BORDER;
     const hi = FIELD_SIZE - BORDER;
