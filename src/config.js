@@ -78,7 +78,8 @@ export const CONFIG = deepFreeze({
   // SPEC 1, 2, 3, 10 – Match, Leben, Blutmond, Trotz-Bonus
   match: {
     lives: { default: 3, min: 1, max: 5 },
-    modes: ['1vs1', '2vs2'],
+    modes: ['1v1', '2v2'],
+    playersPerSide: { '1v1': 1, '2v2': 2 },
     tutorialOptions: ['normal', 'kurz'],
     bloodMoonFromAnte: 4,
     lifeLoss: {
@@ -86,6 +87,10 @@ export const CONFIG = deepFreeze({
       bloodMoon: { loser: 2, draw: 1 },
     },
     defianceBonus: { goldPerAnte: 150, energyPerAnte: 100 },
+    // Annahme (nicht in SPEC): So lange wartet das Match nach Ablauf eines
+    // Kampf-Timers auf ein fehlendes Ergebnis, dann zählt es als 0 Sterne,
+    // 0 %, volle Zeit und keine Beute.
+    resultGraceSeconds: 5,
   },
 
   // SPEC 3 – Ressourcen
