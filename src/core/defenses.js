@@ -58,6 +58,14 @@ function inRing(b, t) {
  */
 export function stepDefenses(battle) {
   landDefenseProjectiles(battle);
+  updateAllDefenses(battle);
+}
+
+/**
+ * Jede lebende Verteidigung in ID-Reihenfolge.
+ * @param {Battle} battle
+ */
+export function updateAllDefenses(battle) {
   for (const b of battle.buildings) {
     if (!b.alive || b.category !== 'defense') continue;
     updateDefense(b, battle);
@@ -177,7 +185,7 @@ function fireCone(b, battle, target) {
  * tot. Mörser: Fläche am Punkt des Abschusses, nur Bodentruppen.
  * @param {Battle} battle
  */
-function landDefenseProjectiles(battle) {
+export function landDefenseProjectiles(battle) {
   const due = battle.defenseProjectiles.filter((p) => p.impactTick <= battle.tick);
   battle.defenseProjectiles = battle.defenseProjectiles.filter((p) => p.impactTick > battle.tick);
   for (const p of due) {

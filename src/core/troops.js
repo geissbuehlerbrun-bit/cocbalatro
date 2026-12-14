@@ -86,15 +86,25 @@ export function spawnTroop(battle, type, level, x, y, options = {}) {
 
 /**
  * Ein Tick für alle Truppen: erst fällige Geschosse, dann jede Truppe in
- * ID-Reihenfolge. Truppen, die in diesem Tick entstehen, handeln ab dem
- * nächsten Tick.
+ * ID-Reihenfolge (Kurzform für Tests; battle.js ruft die Teile einzeln auf).
  * @param {Battle} battle
  */
 export function stepTroops(battle) {
   updateProjectiles(battle);
+  updateAllTroops(battle);
+}
+
+/**
+ * Jede Truppe in ID-Reihenfolge. Truppen, die in diesem Tick entstehen
+ * (Mini-Golems), handeln ab dem nächsten Tick.
+ * @param {Battle} battle
+ */
+export function updateAllTroops(battle) {
   const current = [...battle.troops].sort((a, b) => a.id - b.id);
   for (const troop of current) updateTroop(troop, battle);
 }
+
+export { updateProjectiles as landTroopProjectiles };
 
 /**
  * Ein Tick für eine Truppe.

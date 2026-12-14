@@ -48,13 +48,15 @@ import { levelMul, toHp100 } from './fixed.js';
  * @property {object[]} projectiles         Geschosse der Truppen (Katapult)
  * @property {object[]} defenseProjectiles  Geschosse der Verteidigung
  * @property {object[]} events
+ * @property {Map<number, BattleBuilding>} buildingById nur Nachschlagen, nie iterieren
  * @property {IdGenerator} ids
  * @property {Rng} rng
  */
 
 /**
  * Baut einen Kampf-Zustand aus Gebäuden in Dorf-Koordinaten.
- * Optional pro Gebäude hp (z. B. Kobold-Goldlager 400 statt 500).
+ * Optional pro Gebäude hp (z. B. Kobold-Goldlager 400 statt 500); sie wird
+ * wie bei Kobold-Gebäuden um levelBonusPct pro Stufe erhöht.
  * @param {Array<{id: number, type: string, level?: number, x: number | null, y: number | null, hp?: number}>} buildings
  * @param {{seed?: number, firstTroopId?: number}} [options]
  * @returns {Battle}
@@ -101,6 +103,7 @@ export function createBattleState(buildings, options = {}) {
     projectiles: [],
     defenseProjectiles: [],
     events: [],
+    buildingById: new Map(list.map((b) => [b.id, b])),
     ids: new IdGenerator(options.firstTroopId ?? 1),
     rng: new Rng(options.seed ?? 0),
   };
@@ -114,7 +117,7 @@ export function createBattleState(buildings, options = {}) {
  */
 export function getBuilding(battle, id) {
   if (id === null) return undefined;
-  return battle.buildings.find((b) => b.id === id);
+  return battle.buildingById.get(id);
 }
 
 /**
