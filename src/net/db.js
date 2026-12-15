@@ -27,6 +27,7 @@
  * @property {(path: string, cb: (value: any) => void) => () => void} onValue        gibt «abmelden» zurück
  * @property {(path: string, cb: (key: string, value: any) => void) => () => void} onChildAdded
  * @property {(path: string, value: any) => Promise<string>} push  gibt den neuen Schlüssel zurück
+ * @property {(path: string) => string} newKey  neuer push-Schlüssel (sofort, ohne zu schreiben)
  * @property {(path: string) => DisconnectOps} onDisconnect
  * @property {() => any} serverTimestamp   Platzhalter, den der Server durch seine Zeit ersetzt
  * @property {(path: string, fn: (current: any) => any) => Promise<{committed: boolean, value: any}>} transaction
@@ -52,10 +53,17 @@ export const PATHS = Object.freeze({
   players: (/** @type {string} */ code) => joinPath('rooms', code, 'players'),
   player: (/** @type {string} */ code, /** @type {string} */ uid) => joinPath('rooms', code, 'players', uid),
   match: (/** @type {string} */ code) => joinPath('rooms', code, 'match'),
+  /** öffentlicher Teil des Match-Zustands (alle Mitglieder) */
+  matchPublic: (/** @type {string} */ code) => joinPath('rooms', code, 'match', 'public'),
+  /** Dorf, Armee, Ressourcen einer Seite (geheim bis PvP) */
+  side: (/** @type {string} */ code, /** @type {number} */ side) => joinPath('rooms', code, 'match', 'sides', side),
   actions: (/** @type {string} */ code) => joinPath('rooms', code, 'actions'),
+  actionsResult: (/** @type {string} */ code) => joinPath('rooms', code, 'actionsResult'),
   ready: (/** @type {string} */ code, /** @type {string} */ uid) => joinPath('rooms', code, 'ready', uid),
   snapshot: (/** @type {string} */ code, /** @type {number} */ ante, /** @type {number} */ side) => joinPath('rooms', code, 'snapshots', ante, side),
+  battle: (/** @type {string} */ code, /** @type {string} */ battleKey) => joinPath('rooms', code, 'battles', battleKey),
   inputs: (/** @type {string} */ code, /** @type {string} */ battleKey) => joinPath('rooms', code, 'battles', battleKey, 'inputs'),
-  result: (/** @type {string} */ code, /** @type {string} */ battleKey, /** @type {number} */ side) => joinPath('rooms', code, 'battles', battleKey, 'results', side),
+  result: (/** @type {string} */ code, /** @type {string} */ battleKey) => joinPath('rooms', code, 'battles', battleKey, 'result'),
+  verdict: (/** @type {string} */ code, /** @type {string} */ battleKey) => joinPath('rooms', code, 'battles', battleKey, 'verdict'),
   pings: (/** @type {string} */ code) => joinPath('rooms', code, 'pings'),
 });

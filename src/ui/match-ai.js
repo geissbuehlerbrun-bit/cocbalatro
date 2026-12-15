@@ -95,34 +95,38 @@ function must(r) {
 /**
  * Eine Bauphase der KI-Seite: Tutorial (falls nötig), Bau-KI, Layout-KI,
  * Rest automatisch platzieren. «Bereit» setzt der Controller später.
+ * apply führt eine Aktion aus (lokal: match.applyAction; im Netz: über den
+ * Client an den Host) und gibt das neue Match zurück.
  * @param {any} match
  * @param {number} sideId
  * @param {string} strategy
+ * @param {(m: any, action: any) => {ok: boolean, reason?: string, match?: any}} [apply]
  * @returns {any} neues Match
  */
-export function aiBuild(match, sideId, strategy) {
+export function aiBuild(match, sideId, strategy, apply) {
   let m = match;
   const player = m.sides[sideId].players[0];
+  const run = apply ?? ((/** @type {any} */ mm, /** @type {any} */ a) => applyAction(mm, player, a));
   const rng = aiRng(m.seed, `bau-${m.ante}-${m.phase}`);
   const t = m.sides[sideId].tutorial;
   if (m.ante === 1 && m.phase === 'buildA') {
-    if (!t.kanone) m = must(applyAction(m, player, { type: 'tutorialPlaceCannon', sideId }));
-    if (!m.sides[sideId].tutorial.upgrade) m = must(applyAction(m, player, { type: 'tutorialUpgradeCannon', sideId }));
-    while (!m.sides[sideId].tutorial.troops) m = must(applyAction(m, player, { type: 'tutorialTrain', sideId }));
+    if (!t.kanone) m = must(run(m, { type: 'tutorialPlaceCannon', sideId }));
+    if (!m.sides[sideId].tutorial.upgrade) m = must(run(m, { type: 'tutorialUpgradeCannon', sideId }));
+    while (!m.sides[sideId].tutorial.troops) m = must(run(m, { type: 'tutorialTrain', sideId }));
   }
   for (const a of planBuild(m.sides[sideId].village, m.sides[sideId].army, strategy, rng)) {
-    const r = applyAction(m, player, { ...a, sideId });
+    const r = run(m, { ...a, sideId });
     if (r.ok) m = r.match;
   }
   const variant = /** @type {any} */ (STRATEGIES)[strategy].layout;
-  const arranged = applyAction(m, player, { type: 'arrange', positions: planLayout(m.sides[sideId].village, variant, rng), sideId });
+  const arranged = run(m, { type: 'arrange', positions: planLayout(m.sides[sideId].village, variant, rng), sideId });
   if (arranged.ok) m = arranged.match;
   for (const b of m.sides[sideId].village.buildings) {
     if (b.x !== null) continue;
     const r = autoPlace(m.sides[sideId].village, b.id);
     if (!r.ok) continue;
     const placed = /** @type {any} */ (r.village.buildings.find((x) => x.id === b.id));
-    const moved = applyAction(m, player, { type: 'move', id: b.id, x: placed.x, y: placed.y, sideId });
+    const moved = run(m, { type: 'move', id: b.id, x: placed.x, y: placed.y, sideId });
     if (moved.ok) m = moved.match;
   }
   return m;

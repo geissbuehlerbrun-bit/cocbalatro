@@ -148,8 +148,10 @@ export async function createRoom(db, o, rand = Math.random) {
       },
       players: { [db.uid]: { ...entry(db, o.name, { side: 0, slot: 0 }), lastSeen: now } },
     };
-    // frei = gibt es nicht oder ist abgelaufen
-    const r = await db.transaction(PATHS.room(code), (cur) => (cur && !isExpired(cur.meta, now) ? undefined : room));
+    // frei = gibt es nicht oder ist abgelaufen (einen besetzten Raum darf
+    // Firebase gar nicht lesen lassen: dann schlägt die Transaktion fehl)
+    const r = await db.transaction(PATHS.room(code), (cur) => (cur && !isExpired(cur.meta, now) ? undefined : room))
+      .catch(() => ({ committed: false }));
     if (r.committed) return { ok: true, code };
   }
   return { ok: false, reason: 'Kein freier Code gefunden. Nochmals versuchen.' };
@@ -208,7 +210,7 @@ export async function switchSide(db, code, side) {
  * @param {import('./db.js').NetDb} db @param {string} code
  */
 export async function leaveRoom(db, code) {
-  const room = await db.get(PATHS.room(code)).catch(() => null);
+  const room = await readRoom(db, code).catch(() => null);
   await db.onDisconnect(PATHS.player(code, db.uid)).cancel();
   if (room?.meta?.hostId === db.uid) {
     const next = Object.keys(room.players ?? {}).filter((id) => id !== db.uid).sort()[0];
@@ -218,26 +220,46 @@ export async function leaveRoom(db, code) {
 }
 
 /**
- * Host startet: meta.state = 'playing', erster Match-Eintrag.
+ * Raum lesen: meta und Spieler einzeln (den ganzen Raum darf niemand lesen,
+ * siehe database.rules.json).
  * @param {import('./db.js').NetDb} db @param {string} code
+ * @returns {Promise<{code: string, meta: any, players: Record<string, PlayerEntry>}>}
+ */
+export async function readRoom(db, code) {
+  const [meta, players] = await Promise.all([db.get(PATHS.meta(code)), db.get(PATHS.players(code))]);
+  return { code, meta, players: players ?? {} };
+}
+
+/**
+ * Host startet. launch schreibt das Match und setzt meta.state = 'playing'
+ * (im Spiel: NetMatchHost.start); ohne launch nur meta.state (Tests).
+ * @param {import('./db.js').NetDb} db @param {string} code
+ * @param {(meta: any, players: Record<string, PlayerEntry>) => Promise<void>} [launch]
  * @returns {Promise<{ok: true} | {ok: false, reason: string}>}
  */
-export async function startRoom(db, code) {
-  const room = await db.get(PATHS.room(code));
-  if (!room || room.meta.hostId !== db.uid) return { ok: false, reason: 'Nur der Host kann starten.' };
+export async function startRoom(db, code, launch) {
+  const room = await readRoom(db, code);
+  if (!room.meta || room.meta.hostId !== db.uid) return { ok: false, reason: 'Nur der Host kann starten.' };
   if (!canStart(room)) return { ok: false, reason: 'Noch nicht alle Plätze besetzt und verbunden.' };
-  await db.set(PATHS.match(code), { phase: 'starting', ante: 0, lives: room.meta.lives, startedAt: db.serverTimestamp() });
-  await db.update(PATHS.meta(code), { state: 'playing' });
+  if (launch) await launch(room.meta, room.players);
+  else await db.update(PATHS.meta(code), { state: 'playing' });
   return { ok: true };
 }
 
 /**
- * Raum beobachten (meta + Spieler).
+ * Raum beobachten (meta + Spieler, zwei Listener).
  * @param {import('./db.js').NetDb} db @param {string} code
  * @param {(room: {code: string, meta: any, players: Record<string, PlayerEntry>}) => void} cb
  */
 export function watchRoom(db, code, cb) {
-  return db.onValue(PATHS.room(code), (v) => cb({ code, meta: v?.meta ?? null, players: v?.players ?? {} }));
+  /** @type {{meta: any, players: any}} */
+  const cur = { meta: undefined, players: undefined };
+  const emit = () => { if (cur.meta !== undefined && cur.players !== undefined) cb({ code, meta: cur.meta, players: cur.players ?? {} }); };
+  const stops = [
+    db.onValue(PATHS.meta(code), (v) => { cur.meta = v; emit(); }),
+    db.onValue(PATHS.players(code), (v) => { cur.players = v; emit(); }),
+  ];
+  return () => { for (const s of stops) s(); };
 }
 
 /** Gespeicherter Spielername. @param {Storage | null} store */

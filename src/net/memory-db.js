@@ -161,6 +161,11 @@ export class MemoryClient {
     return key;
   }
 
+  /** Neuer push-Schlüssel ohne zu schreiben. @param {string} _path */
+  newKey(_path) {
+    return this.hub.pushKey();
+  }
+
   /** @param {string} path @param {(v: any) => void} cb */
   onValue(path, cb) {
     if (path === '.info/connected') {

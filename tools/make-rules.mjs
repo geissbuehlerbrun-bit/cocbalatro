@@ -1,0 +1,137 @@
+/**
+ * Erzeugt database.rules.json (Firebase-Sicherheitsregeln) aus lesbaren
+ * Bausteinen. Aufruf: node tools/make-rules.mjs
+ *
+ * Wichtig in Firebase: Lese- und Schreibrechte vererben sich nach unten und
+ * lassen sich weiter unten NICHT wieder entziehen. Darum gibt es kein
+ * Leserecht auf den ganzen Raum, sondern eines pro Teil – nur so bleibt
+ * match/sides/{andereSeite} bis zum PvP geheim.
+ */
+import { writeFileSync } from 'node:fs';
+import { CONFIG } from '../src/config.js';
+
+const TTL = CONFIG.net.roomTtlHours * 3600 * 1000;
+const LETTERS = CONFIG.net.codeLetters;
+const R = "root.child('rooms/' + $code)";
+const AUTH = 'auth != null';
+const MEMBER = `${R}.child('players/' + auth.uid).exists()`;
+const FRESH = `${R}.child('meta/createdAt').val() > now - ${TTL}`;
+const HOST = `${R}.child('meta/hostId').val() === auth.uid`;
+const MY_SIDE = `${R}.child('players/' + auth.uid + '/side').val()`;
+const PHASE = `${R}.child('match/public/phase').val()`;
+const IN = (/** @type {string[]} */ phases) => `(${phases.map((p) => `${PHASE} === '${p}'`).join(' || ')})`;
+const OK = `${AUTH} && ${MEMBER} && ${FRESH}`;
+const HOST_OK = `${AUTH} && ${HOST} && ${FRESH}`;
+const OWN_BATTLE = `$battleKey.endsWith('_' + ${MY_SIDE})`;
+const EXPIRED = (/** @type {string} */ d) => `${d}.child('meta/createdAt').val() < now - ${TTL}`;
+
+const rules = {
+  rules: {
+    '.read': false,
+    '.write': false,
+    rooms: {
+      $code: {
+        '.validate': `$code.matches(/^[${LETTERS}]{${CONFIG.net.roomCodeLength}}$/)`,
+        // nur zum Erstellen (Transaktion): freier oder abgelaufener Code
+        '.read': `${AUTH} && (!data.exists() || ${EXPIRED('data')})`,
+        '.write': `${AUTH} && (!data.exists() || ${EXPIRED('data')}) && newData.child('meta/hostId').val() === auth.uid`
+          + ` && newData.child('meta/createdAt').val() > now - 60000 && newData.child('players/' + auth.uid).exists()`,
+        meta: {
+          '.read': AUTH,
+          '.write': `${AUTH} && data.exists() && ${FRESH} && (data.child('hostId').val() === auth.uid || (${MEMBER}`
+            + ` && ${R}.child('players/' + data.child('hostId').val() + '/connected').val() === false && newData.child('hostId').val() === auth.uid))`,
+          '.validate': "newData.hasChildren(['hostId', 'mode', 'lives', 'tutorial', 'createdAt', 'state', 'seed', 'version'])",
+          mode: { '.validate': "newData.val() === '1v1' || newData.val() === '2v2'" },
+          lives: { '.validate': 'newData.isNumber() && newData.val() >= 1 && newData.val() <= 5' },
+          tutorial: { '.validate': "newData.val() === 'normal' || newData.val() === 'kurz'" },
+          state: { '.validate': "newData.val() === 'lobby' || newData.val() === 'playing' || newData.val() === 'finished'" },
+          createdAt: { '.validate': `newData.isNumber() && newData.val() <= now + 60000 && (!data.exists() || newData.val() === data.val() || data.val() < now - ${TTL})` },
+          hostId: { '.validate': 'newData.isString()' },
+          seed: { '.validate': 'newData.isNumber()' },
+          version: { '.validate': 'newData.isNumber()' },
+          $other: { '.validate': false },
+        },
+        players: {
+          '.read': OK,
+          $uid: {
+            '.write': `${AUTH} && $uid === auth.uid && ${R}.child('meta').exists() && ${FRESH} && (data.exists() || ${R}.child('meta/state').val() === 'lobby')`,
+            '.validate': "newData.hasChildren(['name', 'connected', 'lastSeen'])",
+            name: { '.validate': `newData.isString() && newData.val().length >= 1 && newData.val().length <= ${CONFIG.net.nameMax}` },
+            side: { '.validate': 'newData.val() === 0 || newData.val() === 1' },
+            slot: { '.validate': 'newData.val() === 0 || newData.val() === 1' },
+            connected: { '.validate': 'newData.isBoolean()' },
+            lastSeen: { '.validate': 'newData.isNumber()' },
+            color: { '.validate': "newData.val() === 'blau' || newData.val() === 'rot'" },
+            $other: { '.validate': false },
+          },
+        },
+        // Match-Zustand: schreibt nur der Host
+        match: {
+          '.write': HOST_OK,
+          public: { '.read': OK },
+          sides: {
+            // Dorf, Armee, Ressourcen: eigene Seite immer, die andere erst ab dem PvP
+            $side: { '.read': `${OK} && (${HOST} || ${MY_SIDE} + '' === $side || ${IN(['pvp', 'result', 'finished'])})` },
+          },
+        },
+        actions: {
+          '.read': HOST_OK,
+          $id: {
+            '.write': `${OK} && !data.exists()`,
+            '.validate': "newData.hasChildren(['uid', 'action', 'clientTs']) && newData.child('uid').val() === auth.uid"
+              + " && newData.child('action').isString() && newData.child('action').val().length < 20000",
+          },
+        },
+        actionsResult: {
+          '.read': OK,
+          '.write': HOST_OK,
+        },
+        ready: {
+          $uid: {
+            '.write': `${OK} && $uid === auth.uid`,
+            '.validate': 'newData.isBoolean()',
+          },
+        },
+        snapshots: {
+          $ante: {
+            $side: {
+              '.write': HOST_OK,
+              // ab der Sperre (dann wird angegriffen) oder aus früheren Antes
+              '.read': `${OK} && (${HOST} || ${MY_SIDE} + '' === $side || ${IN(['lock', 'pvp', 'result', 'finished'])}`
+                + ` || ${R}.child('match/public/ante').val() + '' !== $ante)`,
+            },
+          },
+        },
+        battles: {
+          '.read': OK,
+          $battleKey: {
+            inputs: {
+              $id: {
+                '.write': `${OK} && !data.exists() && ${OWN_BATTLE}`,
+                '.validate': "newData.hasChildren(['uid', 'kind', 'playerId', 'seq', 'tick', 'execTick']) && newData.child('uid').val() === auth.uid"
+                  + " && (newData.child('kind').val() === 'deploy' || newData.child('kind').val() === 'surrender')"
+                  + " && newData.child('tick').isNumber() && newData.child('execTick').isNumber()",
+              },
+            },
+            result: {
+              '.write': `${OK} && !data.exists() && ${OWN_BATTLE}`,
+              '.validate': "newData.hasChildren(['stars', 'percent', 'ticks', 'checksum'])",
+            },
+            verdict: { '.write': HOST_OK },
+          },
+        },
+        pings: {
+          '.read': OK,
+          $id: {
+            '.write': `${OK} && !data.exists()`,
+            '.validate': "newData.hasChildren(['uid', 'cellX', 'cellY', 'kind', 'at']) && newData.child('uid').val() === auth.uid",
+          },
+        },
+        $other: { '.validate': false },
+      },
+    },
+  },
+};
+
+writeFileSync(new URL('../database.rules.json', import.meta.url), `${JSON.stringify(rules, null, 2)}\n`);
+console.log('database.rules.json geschrieben.');

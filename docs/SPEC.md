@@ -284,6 +284,14 @@ startet, sobald alle Plätze besetzt und verbunden sind. Nur der Host schreibt
 Kampf-Eingaben und Pings tragen die eigene uid. Zeiten (`phaseEndsAt`) sind
 Server-Zeit; jedes Gerät rechnet mit `.info/serverTimeOffset` um.
 
+Netz-Match 1vs1 (Ablauf: docs/NETZWERK.md): Der Host führt den Match-Zustand;
+jedes Gerät rechnet seine eigenen Kämpfe, der Host rechnet sie mit den
+Eingaben nach (bei falscher Prüfsumme gilt sein Ergebnis). Bau-Aktionen
+erscheinen sofort und werden zurückgenommen, wenn der Host ablehnt. Das Dorf
+der Gegenseite ist bis zur Sperre geheim (auch für die Datenbank-Regeln).
+Kampfphasen beginnen mit 8 s Vorlauf (Zwischenkarte + Countdown), in dem die
+Match-Uhr steht.
+
 ## 13 Balancing-Zielwerte
 
 Startarmee vs. Kobold-Lager A1: 60–80 % · PvP-Schnitt 40–60 % · 3 Sterne im

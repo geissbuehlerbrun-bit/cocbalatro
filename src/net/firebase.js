@@ -60,6 +60,7 @@ export async function connectFirebase(config, o = {}) {
       await D.set(r, value);
       return r.key;
     },
+    newKey: (path) => /** @type {string} */ (D.push(ref(path)).key),
     onDisconnect: (path) => {
       const od = D.onDisconnect(ref(path));
       return {

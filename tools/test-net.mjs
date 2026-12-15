@@ -168,7 +168,10 @@ test('database.rules.json: gültiges JSON mit den wichtigen Regeln', () => {
   const rules = JSON.parse(readFileSync(new URL('../database.rules.json', import.meta.url), 'utf8')).rules;
   const room = rules.rooms.$code;
   const ttl = String(CONFIG.net.roomTtlHours * 3600 * 1000);
-  assert(room['.read'].includes('players/') && room['.read'].includes(ttl), 'lesen nur Mitglieder, 6 h');
+  assert(!room['.read'].includes('players/') && room['.read'].includes(ttl), 'ganzer Raum nur frei/abgelaufen lesbar, 6 h');
+  assert(room.players['.read'].includes('players/') && room.match.public['.read'].includes('players/'), 'Teile nur für Mitglieder');
+  assert(room.match.sides.$side['.read'].includes("=== 'pvp'"), 'Gegenseite erst ab PvP');
+  assert(!('.read' in room.match), 'kein Leserecht auf ganz match (würde vererbt)');
   assert(room.meta['.write'].includes('hostId'), 'meta nur Host');
   assert(room.match['.write'].includes('hostId'), 'match nur Host');
   assert(room.players.$uid['.write'].includes('$uid === auth.uid'), 'nur eigener Eintrag');

@@ -122,3 +122,22 @@ export function hitRoom(hits, x, y) {
   const team = hits.teams.find(inside);
   return team ? { kind: 'team', side: team.side } : null;
 }
+
+/**
+ * Code teilen: System-Teilen-Menü, sonst in die Zwischenablage.
+ * @param {string} code @param {{show: (text: string, error?: boolean) => void}} toasts
+ */
+export async function shareCode(code, toasts) {
+  const loc = globalThis.location;
+  const url = loc ? `${loc.origin}${loc.pathname}?raum=${code}` : '';
+  const text = `Komm in meinen Kobold-Raid-Raum! Code: ${code}`;
+  const nav = /** @type {any} */ (globalThis.navigator);
+  try {
+    if (nav?.share) { await nav.share({ title: 'Kobold-Raid', text, url }); return; }
+    await nav.clipboard.writeText(`${text}\n${url}`);
+    toasts.show('Code kopiert!', false);
+  } catch (err) {
+    if (/** @type {any} */ (err)?.name === 'AbortError') return;
+    toasts.show(`Code: ${code}`, false);
+  }
+}

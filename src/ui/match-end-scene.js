@@ -23,11 +23,12 @@ export class MatchEndScene {
     this.at = 0;
   }
 
-  /** @param {{summary: any, again: () => void, menu: () => void}} p */
+  /** @param {{summary: any, again: () => void, menu: () => void, againLabel?: string}} p */
   enter(p) {
     this.summary = p.summary;
     this.again = p.again;
     this.menu = p.menu;
+    this.againButton.label = p.againLabel ?? 'Nochmal';
     this.at = performance.now();
   }
 
@@ -53,12 +54,12 @@ export class MatchEndScene {
     const pop = Math.min(1, age / 350);
     const size = Math.round(20 + 20 * pop);
     pixelText(ctx, TITLE[/** @type {'win'} */ (s.outcome)], width / 2, 44, { size, align: 'center', color: COLOR[/** @type {'win'} */ (s.outcome)] });
-    pixelText(ctx, `gegen KI (${s.difficulty})`, width / 2, 78, { size: 8, align: 'center', color: UI.dim });
+    pixelText(ctx, s.versus ?? `gegen KI (${s.difficulty})`, width / 2, 78, { size: 8, align: 'center', color: UI.dim });
     // Leben beider Seiten
     const max = s.options.lives;
     for (let side = 0; side < 2; side++) {
       const cx = width / 2 + (side === 0 ? -1 : 1) * 110;
-      pixelText(ctx, side === 0 ? 'Du' : 'KI', cx, 100, { size: 8, align: 'center' });
+      pixelText(ctx, side === 0 ? 'Du' : s.opponent ?? 'KI', cx, 100, { size: 8, align: 'center' });
       for (let i = 0; i < max; i++) drawHeart(ctx, cx + (i - (max - 1) / 2) * 16, 116, 2, i < s.lives[side]);
     }
     const w = Math.min(width - 40, 360);

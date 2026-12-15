@@ -67,8 +67,12 @@ Was die Regeln erlauben:
 - Schnappschüsse und Kampf-Resultate nur fürs **eigene Team** (oder vom Host).
 - Beitreten nur in der Lobby; Codes nur aus den 24 eindeutigen Buchstaben.
 - Räume gelten **6 Stunden**; danach ist der Code frei und der alte Inhalt gesperrt.
+- Dorf und Armee der Gegenseite (`match/sides/…`) sind bis zum PvP **nicht lesbar**, Snapshots erst ab der Sperre.
+- Aktionen liest nur der Host; Kampf-Eingaben und -Ergebnisse nur für die eigene Seite.
 
 Bei jeder Änderung an `database.rules.json` diesen Schritt wiederholen.
+**Wichtig (Prompt 20):** Die Regeln wurden fürs Netz-Match geändert. Bitte neu einfügen und veröffentlichen.
+`database.rules.json` wird mit `node tools/make-rules.mjs` erzeugt. Bitte dort ändern, nicht in der JSON-Datei.
 
 ## 6. Domain freigeben
 Läuft das Spiel auf einer eigenen Adresse (z. B. GitHub Pages `name.github.io`):
@@ -81,6 +85,7 @@ Läuft das Spiel auf einer eigenen Adresse (z. B. GitHub Pages `name.github.io`)
 3. In der Firebase-Konsole unter **Realtime Database → Daten** erscheint `rooms/ABCD/…`.
 
 ## Testen ohne zweites Gerät: `?fake=N`
+Mit `?fake=1` spielt ein Bot im Raum «1 gegen 1» das ganze Match mit (bauen, Bereit, angreifen).
 An die Adresse `?fake=2` anhängen (z. B. `index.html?fake=3`): Nach dem Erstellen
 oder Beitreten treten bis zu 3 Bots dem Raum bei. Ein Tipp auf eine Bot-Zeile
 trennt bzw. verbindet ihn (grauer/grüner Punkt). Mit Firebase hat jeder Bot
@@ -95,7 +100,8 @@ npx firebase emulators:exec --only database --project demo-kobold "node tools/ru
 ```
 
 Das Skript spielt Erstellen, Beitreten, fremde Schreibversuche, Host-Wechsel und
-Ablauf nach 6 h gegen die echten Regeln durch (34 Prüfungen).
+Ablauf nach 6 h gegen die echten Regeln durch, dazu ein Stück Netz-Match mit
+echtem Host, Client und Bot (50 Prüfungen).
 
 ## Häufige Fehler
 | Meldung | Ursache |

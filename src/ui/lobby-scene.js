@@ -10,10 +10,13 @@
 import { CONFIG } from '../config.js';
 import { THEME } from '../render/theme.js';
 import { pixelText } from './pixel-font.js';
-import { PixelButton, UI, drawHeart, minTouch, pixelPanel } from './pixel-ui.js';
+import { PixelButton, UI, minTouch, pixelPanel } from './pixel-ui.js';
 import { Toasts } from './toast.js';
 import { TileKeypad } from './lobby-keypad.js';
-import { hitRoom, renderRoom } from './lobby-room.js';
+import { hitRoom, renderRoom, shareCode } from './lobby-room.js';
+import { startNetSession } from './net-session.js';
+import { drawCreate, drawMenu } from './lobby-draw.js';
+import { NetMatchHost } from '../net/net-match.js';
 import { connect, connectFake, fakeCount, hasFirebase } from '../net/net.js';
 import { FakePlayers } from '../net/fake-players.js';
 import {
@@ -22,8 +25,6 @@ import {
 
 const NET = CONFIG.net;
 const LIVES = CONFIG.match.lives;
-const GREY = { fill: '#4a4038', light: '#6a6058' };
-const ON = { fill: UI.green, light: '#8fe39a' };
 const BROWN = { fill: '#5a4a3a', light: '#9a8a7a' };
 const NAME_LETTERS = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜ'];
 
@@ -77,11 +78,16 @@ export class LobbyScene {
       tn: new PixelButton('Normal', () => { this.options.tutorial = 'normal'; }),
       tk: new PixelButton('Kurz', () => { this.options.tutorial = 'kurz'; }),
       start: new PixelButton('Starten', () => this.start()),
-      share: new PixelButton('Code teilen', () => this.share(), { fill: UI.energyDark, light: UI.energy }),
+      share: new PixelButton('Code teilen', () => shareCode(this.code, this.toasts), { fill: UI.energyDark, light: UI.energy }),
       leave: new PixelButton('Verlassen', () => this.leave(), { fill: UI.redDark, light: '#e88' }),
     };
     /** @type {((e: KeyboardEvent) => void) | null} */
     this.keyHandler = null;
+    /** @type {any} laufendes Netz-Match */
+    this.session = null;
+    /** @type {NetMatchHost | null} */
+    this.netHost = null;
+    this.launching = false;
   }
 
   async enter() {
@@ -195,6 +201,7 @@ export class LobbyScene {
     }
     const before = this.room;
     this.room = room;
+    if (room.meta.state === 'playing' && room.meta.mode === '1v1' && !this.session && !this.launching) this.launch(room);
     if (before && before.meta.hostId !== db.uid && room.meta.hostId === db.uid && room.meta.state === 'lobby') this.toasts.show('Du bist jetzt Host.', false);
   }
 
@@ -219,25 +226,29 @@ export class LobbyScene {
     this.close();
   }
 
+  /** Host: Match anlegen (NetMatchHost schreibt meta + match). Nur 1vs1. */
   async start() {
     const db = /** @type {import('../net/db.js').NetDb} */ (this.db);
-    const r = await startRoom(db, this.code).catch(() => ({ ok: false, reason: 'Netzwerkfehler.' }));
-    if (!r.ok) this.toasts.show(/** @type {any} */ (r).reason);
+    if (this.room?.meta.mode !== '1v1') { this.toasts.show('2 gegen 2 im Netz folgt bald.'); return; }
+    const host = new NetMatchHost(db, this.code);
+    const r = await startRoom(db, this.code, (meta, players) => host.start(meta, players))
+      .catch((err) => ({ ok: false, reason: `Netzwerkfehler: ${err.message ?? err}` }));
+    if (!r.ok) { this.toasts.show(/** @type {any} */ (r).reason); return; }
+    this.netHost = host;
   }
 
-  /** Code teilen: System-Teilen-Menü, sonst in die Zwischenablage. */
-  async share() {
-    const loc = globalThis.location;
-    const url = loc ? `${loc.origin}${loc.pathname}?raum=${this.code}` : '';
-    const text = `Komm in meinen Kobold-Raid-Raum! Code: ${this.code}`;
-    const nav = /** @type {any} */ (globalThis.navigator);
+  /** Match läuft: Szenen übernehmen (auch nach Neuladen). @param {any} room */
+  async launch(room) {
+    this.launching = true;
     try {
-      if (nav?.share) { await nav.share({ title: 'Kobold-Raid', text, url }); return; }
-      await nav.clipboard.writeText(`${text}\n${url}`);
-      this.toasts.show('Code kopiert!', false);
+      this.session = await startNetSession(this.scenes, {
+        db: /** @type {any} */ (this.db), room, host: this.netHost, botDbs: this.fakes.bots.map((b) => b.db),
+        onLeave: () => { this.session = null; this.netHost = null; this.scenes.go('lobby'); this.leave(); },
+      });
     } catch (err) {
-      if (/** @type {any} */ (err)?.name === 'AbortError') return;
-      this.toasts.show(`Code: ${this.code}`, false);
+      this.toasts.show(`Match: ${/** @type {Error} */ (err).message}`);
+    } finally {
+      this.launching = false;
     }
   }
 
@@ -293,8 +304,8 @@ export class LobbyScene {
       error: () => this.drawError(ctx, t),
       name: () => this.drawKeys(ctx, t, 'Wie heisst du?', this.nameKeys, `${this.nameKeys.value}_`),
       join: () => this.drawKeys(ctx, t, 'Raum-Code eingeben', this.codeKeys, this.codeSlots()),
-      menu: () => this.drawMenu(ctx, t),
-      create: () => this.drawCreate(ctx, t),
+      menu: () => drawMenu(this, ctx, t),
+      create: () => drawCreate(this, ctx, t),
       room: () => this.drawRoom(ctx, t),
     };
     draw[this.state]();
@@ -341,44 +352,6 @@ export class LobbyScene {
   }
 
   /** @param {CanvasRenderingContext2D} ctx @param {number} t */
-  drawMenu(ctx, t) {
-    const { width, height } = this.scenes.view;
-    pixelText(ctx, 'Mehrspieler', width / 2, 26, { size: 16, align: 'center', color: UI.gold });
-    pixelText(ctx, `Hallo ${this.name}!`, width / 2, 48, { size: 8, align: 'center', color: UI.dim });
-    const top = height * 0.3;
-    [this.b.create, this.b.join, this.b.rename, this.b.back].forEach((b, i) => b.place(width / 2, top + i * (t + 8) + t / 2, 200, t));
-  }
-
-  /** @param {CanvasRenderingContext2D} ctx @param {number} t */
-  drawCreate(ctx, t) {
-    const { width, height } = this.scenes.view;
-    const b = this.b;
-    const o = this.options;
-    pixelText(ctx, 'Raum erstellen', width / 2, 22, { size: 12, align: 'center', color: UI.gold });
-    const w = Math.min(width - 40, 420);
-    const x = width / 2 - w / 2;
-    const rowH = t + 14;
-    const top = 40;
-    pixelPanel(ctx, x, top, w, rowH * 3 + 12);
-    const right = x + 110;
-    const cw = (x + w - 12 - right) / 2;
-    const cy = (/** @type {number} */ row) => top + 6 + rowH * (row + 0.5);
-    const label = (/** @type {string} */ s, /** @type {number} */ row) => pixelText(ctx, s, x + 12, cy(row), { size: 8, color: UI.dim });
-    label('Modus', 0);
-    [b.m1, b.m2].forEach((k, i) => { Object.assign(k, (i === 0 ? '1v1' : '2v2') === o.mode ? ON : GREY); k.place(right + cw * (i + 0.5), cy(0), cw - 6, t); });
-    label('Leben', 1);
-    b.minus.place(right + t / 2, cy(1), t, t);
-    b.plus.place(x + w - 12 - t / 2, cy(1), t, t);
-    const span = x + w - 12 - t - (right + t);
-    for (let i = 0; i < LIVES.max; i++) drawHeart(ctx, right + t + span * ((i + 0.5) / LIVES.max), cy(1), 3, i < o.lives);
-    label('Tutorial', 2);
-    [b.tn, b.tk].forEach((k, i) => { Object.assign(k, (i === 0 ? 'normal' : 'kurz') === o.tutorial ? ON : GREY); k.place(right + cw * (i + 0.5), cy(2), cw - 6, t); });
-    const by = height - t / 2 - 10;
-    b.back.place(width / 2 - 100, by, 140, t);
-    b.open.place(width / 2 + 90, by, 180, t);
-  }
-
-  /** @param {CanvasRenderingContext2D} ctx @param {number} t */
   drawRoom(ctx, t) {
     const { width, height } = this.scenes.view;
     const db = /** @type {import('../net/db.js').NetDb} */ (this.db);
@@ -391,7 +364,7 @@ export class LobbyScene {
     if (room.meta.state === 'playing') {
       this.hits = null;
       pixelPanel(ctx, width / 2 - 150, by - t - 34, 300, 28, UI.greenDark, UI.green);
-      pixelText(ctx, 'Match gestartet! Netz-Match folgt.', width / 2, by - t - 20, { size: 6, align: 'center' });
+      pixelText(ctx, 'Match läuft …', width / 2, by - t - 20, { size: 6, align: 'center' });
       b.leave.place(width / 2, by, 160, t);
       return;
     }

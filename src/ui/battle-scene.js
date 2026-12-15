@@ -20,9 +20,10 @@ import { LocalInputSink } from './input-sink.js';
 import { BattleHud } from './battle-hud.js';
 import { DeployController } from './battle-deploy.js';
 import { ResultCard } from './battle-result-card.js';
-import { PixelButton, UI, minTouch, pixelPanel } from './pixel-ui.js';
+import { PixelButton, UI, minTouch } from './pixel-ui.js';
 import { loadPixelFont, pixelText } from './pixel-font.js';
 import { battleTarget } from './battle-tutorial.js';
+import { drawConfirm, drawCountdown, drawWaiting } from './battle-overlays.js';
 
 const UIC = CONFIG.battleUi;
 const TPS = CONFIG.battle.ticksPerSecond;
@@ -41,7 +42,9 @@ const TPS = CONFIG.battle.ticksPerSecond;
  * @property {number} ante
  * @property {number} [playerId]
  * @property {'blau' | 'rot'} [color]    eigene Spielerfarbe
- * @property {{lives: [number, number], opponent: RecordedBattle}} [pvp]
+ * @property {{lives: [number, number], opponent: RecordedBattle, ready?: () => boolean, official?: any}} [pvp]
+ *   ready/official: Netz-Match – warten auf den Host, dann seine Auswertung zeigen
+ * @property {(rec: RecordedBattle) => void} [onEnd]  sobald der Kampf vorbei ist (Netz: Ergebnis melden)
  * @property {(battle: any, playerId: number) => import('./input-sink.js').InputSink} [makeSink]
  * @property {(summary: {result: any, info: any}) => void} [onDone]  nach «Weiter»
  */
@@ -142,8 +145,12 @@ export class BattleScene {
     }
     if (this.phase === 'fight') {
       this.stepOnce();
-      if (this.battle.ended) { this.phase = 'ended'; this.phaseStart = now; }
-    } else if (this.phase === 'ended' && now - this.phaseStart > 900) {
+      if (this.battle.ended) {
+        this.phase = 'ended';
+        this.phaseStart = now;
+        this.setup.onEnd?.(this.recorded());
+      }
+    } else if (this.phase === 'ended' && now - this.phaseStart > 900 && !this.waiting(now)) {
       this.showResult();
     } else if (this.phase === 'replay' && !this.paused && !this.battle.ended) {
       for (let i = 0; i < this.speed && !this.battle.ended; i++) this.stepOnce();
@@ -152,6 +159,15 @@ export class BattleScene {
       const next = this.types.find((t) => this.available(t) > 0);
       if (next) this.selected = next;
     }
+  }
+
+  /**
+   * Netz-PvP: Ergebnis-Karte erst, wenn der Host beide Ergebnisse ausgewertet hat.
+   * @param {number} now
+   */
+  waiting(now) {
+    const ready = this.setup.pvp?.ready;
+    return this.phase === 'ended' && now - this.phaseStart > 900 && Boolean(ready) && !ready?.();
   }
 
   stepOnce() {
@@ -176,6 +192,12 @@ export class BattleScene {
     if (!this.setup.pvp) {
       const verdict = r.stars > 0 ? 'Raid geschafft!' : 'Raid vorbei';
       return { mode: 'kobold', title: this.setup.title, mine, loot: r.loot, verdict };
+    }
+    const official = this.setup.pvp.official;
+    if (official) {
+      const verdict = official.outcome === 'draw' ? 'Unentschieden' : official.outcome === 'loss' ? 'Verloren' : 'Gewonnen!';
+      return { mode: 'pvp', title: `gegen ${this.setup.title}`, mine: official.mine, opp: official.opp,
+        livesBefore: official.livesBefore, livesAfter: official.livesAfter, verdict };
     }
     const opp = this.setup.pvp.opponent.result;
     const loser = pvpLoser({ ...mine, ticksUsed: r.ticksUsed }, opp);
@@ -289,8 +311,9 @@ export class BattleScene {
         (c, type, level, x, y, s) => this.renderer.troops.icon(c, type, level, this.setup.color ?? 'blau', x, y, s));
     }
     this.drawButtons(ctx, view, replay);
-    if (this.phase === 'countdown' || (this.phase === 'fight' && now - this.phaseStart < UIC.goMs)) this.drawCountdown(ctx, view, now);
-    if (this.confirming) this.drawConfirm(ctx, view);
+    if (this.phase === 'countdown' || (this.phase === 'fight' && now - this.phaseStart < UIC.goMs)) drawCountdown(this, ctx, view, now);
+    if (this.waiting(now)) drawWaiting(ctx, view, now);
+    if (this.confirming) drawConfirm(this, ctx, view);
     this.card.render(ctx, view, now);
   }
 
@@ -358,42 +381,5 @@ export class BattleScene {
       pixelText(ctx, same ? 'Replay fertig · Prüfsumme gleich ✓' : 'Prüfsumme verschieden ✗',
         view.width / 2, view.height - t - 22, { size: 8, align: 'center', color: same ? UI.green : UI.red });
     }
-  }
-
-  /** @param {CanvasRenderingContext2D} ctx @param {{width: number, height: number}} view @param {number} now */
-  drawCountdown(ctx, view, now) {
-    let text = 'Los!';
-    let k = (now - this.phaseStart) / UIC.goMs;
-    if (this.phase === 'countdown') {
-      const ms = now - this.phaseStart;
-      text = String(UIC.countdownSeconds - Math.floor(ms / 1000));
-      k = (ms % 1000) / 1000;
-    }
-    const scale = 1 + 1.2 * (1 - Math.min(1, k * 3)) ** 2;
-    ctx.save();
-    ctx.globalAlpha = k > 0.75 ? Math.max(0, (1 - k) / 0.25) : 1;
-    ctx.translate(Math.round(view.width / 2), Math.round(view.height / 2 - 10));
-    ctx.scale(scale, scale);
-    pixelText(ctx, text, 0, 0, { size: 40, align: 'center', color: text === 'Los!' ? UI.gold : UI.text });
-    ctx.restore();
-  }
-
-  /** @param {CanvasRenderingContext2D} ctx @param {{width: number, height: number, scale: number}} view */
-  drawConfirm(ctx, view) {
-    const t = minTouch(view);
-    ctx.fillStyle = 'rgba(10, 6, 4, 0.55)';
-    ctx.fillRect(0, 0, view.width, view.height);
-    const w = Math.min(view.width - 24, 300);
-    const h = 70 + t;
-    const x = (view.width - w) / 2;
-    const y = (view.height - h) / 2;
-    pixelPanel(ctx, x, y, w, h);
-    pixelText(ctx, 'Wirklich aufgeben?', x + w / 2, y + 20, { size: 10, align: 'center' });
-    pixelText(ctx, 'Der Kampf endet sofort.', x + w / 2, y + 38, { size: 6, align: 'center', color: UI.dim });
-    const bw = (w - 30) / 2;
-    this.confirmYes.place(x + 10 + bw / 2, y + h - 10 - t / 2, bw, t);
-    this.confirmNo.place(x + w - 10 - bw / 2, y + h - 10 - t / 2, bw, t);
-    this.confirmYes.render(ctx);
-    this.confirmNo.render(ctx);
   }
 }

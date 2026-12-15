@@ -468,6 +468,10 @@ export const CONFIG = deepFreeze({
     sideColors: ['blau', 'rot'],
     fakeMax: 3, // ?fake=N, höchstens so viele Bots
     fakeJoinMs: 700, // Bots treten so lange nach dem Spieler bei
+    // Netz-Match (Prompt 20)
+    battleLeadSeconds: 8, // Kampfphasen: Uhr steht so lange (Zwischenkarte + Countdown), wie im Einzelspieler
+    flushMs: 100, // Host schreibt geänderte Zustände höchstens so oft
+    botDifficulty: 'mittel', // Fake-Gegner ?fake=1: Angriff wie diese KI-Stufe
   },
 
   // SPEC 13 – Balancing-Zielwerte (für Bot-Tests in tools/)
