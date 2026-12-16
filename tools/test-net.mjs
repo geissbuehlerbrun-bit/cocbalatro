@@ -65,7 +65,7 @@ atest('Raum erstellen: Transaktion vergibt jeden Code nur einmal', async () => {
   const meta = hub.read(PATHS.meta(r1.code));
   assertEqual(meta.hostId, 'A', 'Host');
   assertEqual(meta.state, 'lobby', 'Lobby');
-  assertEqual(meta.version, CONFIG.net.protocolVersion, 'Version');
+  assertEqual(meta.version, CONFIG.net.gameVersion, 'Version');
   assertEqual(hub.read(PATHS.player(r1.code, 'A')).side, 0, 'Host bei Blau');
   assert(!(await createRoom(a, { mode: '3v3', lives: 3, tutorial: 'normal', name: 'x' })).ok, 'Modus geprüft');
 });

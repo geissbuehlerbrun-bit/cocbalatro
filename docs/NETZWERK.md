@@ -24,7 +24,7 @@ gemeldeten Eingaben nach. Der Host ist gleichzeitig ein normaler Client.
 
 | Pfad | Wer schreibt | Wer liest |
 |---|---|---|
-| `meta` | Host | alle Angemeldeten |
+| `meta` (inkl. `hostHeartbeat`, `version`, `finishedAt`) | Host; Übernahme durch ein Mitglied, wenn der Host still ist | alle Angemeldeten |
 | `players/{uid}` | der Spieler selbst | Mitglieder |
 | `match/public` `{phase, ante, phaseEndsAt, startAt, state}` | Host | Mitglieder |
 | `match/sides/{s}` `{state, acks}` | Host | Seite s; die andere Seite erst ab `pvp` |
@@ -35,6 +35,8 @@ gemeldeten Eingaben nach. Der Host ist gleichzeitig ein normaler Client.
 | `battles/{ante}_{art}_{s}/results/{uid}` | jeder Spieler der Seite s (einmal) | Mitglieder |
 | `battles/{ante}_{art}_{s}/late/{id}` | Spieler der Seite s: Befehl kam bei ihm zu spät | Mitglieder |
 | `battles/{ante}_{art}_{s}/verdict` | Host `{ok, stars, percent, checksum, desync}` | Mitglieder |
+| `battles/{ante}_{art}_{s}/dropped/{uid}` `{key, tick}` | Host, oder der Spieler selbst bei der Rückkehr (einmal) | Mitglieder |
+| `hostState` `{state, startAt, acks, snapAnte, at}` | Host: voller Zustand nach jeder Änderung | nur Host |
 | `locks/{s}/{gebäudeId}` `{uid, at}` | Team s (Transaktion) | nur Team s |
 | `cursors/{s}/{uid}` `{x, y, at}` | der Spieler selbst | nur Team s |
 | `chat/{s}/{id}` `{uid, msg, at}` | Team s | nur Team s |
@@ -157,12 +159,64 @@ Spieler-IDs: Blau 1 und 2, Rot 3 und 4 (Platz 0 helle, Platz 1 dunkle Farbe).
 - **Host lädt neu:** Lobby → Raum wieder betreten → `resume()` liest `public`, beide Seiten, `acks` und Snapshots aus Firebase.
   Schon verarbeitete Aktionen werden über `acks` übersprungen.
 - **Client lädt neu:** wie oben, ohne Host-Teil. Die laufende Phase beginnt auf dem Gerät neu.
-- **Noch nicht gebaut:** Host-Übernahme mitten im Match (wenn der Host ganz verschwindet).
+
+## Robustheit (Prompt 22)
+
+**Wer ist weg?** (`src/net/presence.js`)
+- Jedes Gerät schreibt jede Sekunde `players/{uid}` `{connected: true, lastSeen}`.
+- Getrennt heisst: `connected === false` (onDisconnect) oder `lastSeen` älter als 3 s.
+- Banner auf allen anderen Geräten: «Name hat die Verbindung verloren – warte bis 60 s (noch N s)».
+- Nach Start, Übernahme und eigenem Wiederverbinden gibt es 4 s Schonfrist (alle brauchen Zeit für den ersten Herzschlag).
+
+**Im Kampf** (`src/net/host-guard.js`, `lockstep.js`, `match-sync.js`)
+- Der Host trägt `dropped/{uid}` = `{key, tick}` ein: `key` ist der letzte Eintrag dieses Spielers in `inputs`.
+- Alle Geräte ignorieren seine Einträge mit grösserem Schlüssel. Push-Schlüssel eines Geräts steigen immer, darum ist das auf jedem Gerät gleich.
+- Der Partner wartet nur noch, bis er diesen Schlüssel gesehen hat, und spielt dann allein weiter.
+- Sind alle Spieler eines Kampfs weg, rechnet der Host sofort mit den abgesetzten Truppen.
+- Wer zurückkommt, trägt sich selbst ein (falls noch nicht) und schaut zu: «Zuschauer – ab dem nächsten Kampf spielst du wieder mit».
+
+**60 s weg** (`core/match-net.js`): `markAbsent` → im 2vs2 zählt sein «Bereit» nicht mehr; im 1vs1, oder wenn das ganze Team weg ist, `forfeit` (Leben 0, Match vorbei).
+
+**Bauphase abgelaufen:** `placeLeftovers` setzt ungesetzte Gebäude mit autoPlace (nach Gebäude-ID, für alle gleich).
+
+**Rückkehr** (`src/ui/net-session.js`, `title-scene.js`): Raum-Code und uid in `localStorage` (`koboldRaid.netMatch`). Titelbild: «Match läuft noch – zurück ins Spiel?» → Lobby tritt dem Raum wieder bei → aktuelle Phase.
+
+**Host-Wechsel** (`src/net/host-watch.js`, `src/ui/net-watch.js`)
+1. Der Host schreibt jede Sekunde `meta/hostHeartbeat` (Server-Zeit).
+2. Fehlt er 5 s (oder ist der Host als getrennt gemeldet), versucht der verbundene Spieler mit der kleinsten uid eine Transaktion auf `meta`: `hostId` = er selbst.
+3. Nur einer gewinnt. Er liest `hostState` (voller Zustand inklusive beider Dörfer, `acks` = letzte verarbeitete Aktion pro Spieler) und macht weiter.
+4. Noch offene Aktionen in `actions/` werden neu verarbeitet; alles bis `acks[uid]` wird übersprungen, nichts doppelt.
+5. Der alte Host merkt am `meta`, dass er abgesetzt ist, und hört auf.
+- Auch Fake-Bots können Host werden (`bot-runner.js`).
+
+**Prüfungen** (`src/net/validate.js`)
+- Aktionen: nur bekannte Typen, nur erlaubte Felder und Werte; Spielregeln (Phase, Gold, Platz) prüft danach `core/`.
+- Kampf-Befehle: nur bekannte Truppen, ganze Felder, Ausführung genau bei Tick + 5, eigene Spieler-Nummer. Ob das Feld erlaubt ist und Truppen übrig sind, prüft `core/battle.js` beim Ausführen.
+- Snapshots: `validateVillage`.
+- Abgelehntes landet im Fehler-Log.
+
+**Version:** `meta.version` = `CONFIG.net.gameVersion`. Andere Version → «Bitte Spiel aktualisieren.», kein Beitritt.
+
+**Aufräumen:** Host löscht den Raum 10 min nach Match-Ende (`cleanupLater`). Beim Erstellen eines Raums löscht der Host seine alten fertigen Räume. Räume über 6 h gibt die Regel frei (jeder darf sie löschen oder überschreiben).
+
+**Fehler-Log** (`src/net/net-log.js`): Desyncs, Ablehnungen, Verbindung, Host-Wechsel; max. 300 Einträge im Gerät. Entwicklermodus: «Einstellungen → Log kopieren» oder im Match «Netz-Test → Log kopieren».
+
+**Netz-Test im Match** (nur Entwicklermodus, Knopf links): Funkloch 10 s, App schliessen (Rückkehr übers Titelbild), Bots trennen/verbinden, Log kopieren.
+
+### Grenze: der Host ist ein Spieler
+Der Host liest beide Dörfer und alle Aktionen. Ein veränderter Client könnte als Host also die Gegenseite sehen oder Ergebnisse fälschen. Für Spiele unter Freunden ist das in Ordnung.
+
+Für öffentliches Matchmaking braucht es einen neutralen Schiedsrichter, z. B. **Firebase Cloud Functions**. So geht der Umbau später:
+1. `NetMatchHost` läuft unverändert als Cloud Function (Node, gleiche Module aus `src/core` und `src/net`). Auslöser: neue Einträge in `actions/` und `battles/*/results/`, dazu ein Zeitplan für die Phasen-Timer.
+2. Die Function schreibt mit Admin-Rechten. In den Regeln wird «Host» zu «niemand»: `match`, `hostState`, `snapshots`, `verdict`, `dropped` nur noch für den Server.
+3. Clients schreiben weiterhin nur Aktionen, Eingaben, Ergebnisse und Herzschläge. Host-Wechsel (`host-watch.js`) fällt weg.
+4. Der Server sieht beide Dörfer, die Spieler nie vor der Sperre.
 
 ## Testen
 - `npm test` → `tools/test-net-match.mjs`: Host und zwei Bots spielen ein ganzes Match im Speicher-Nachbau.
   Geprüft werden Phasen, Uhr, Aktionen, Geheimhaltung, Prüfsumme und `resume`.
-- Regeln im Emulator: siehe `docs/FIREBASE.md` → `tools/rules-emulator.mjs`, Teil 2.
+- Regeln im Emulator: siehe `docs/FIREBASE.md` → `tools/rules-emulator.mjs`, Teil 2 (1vs1) und Teil 4 (Prompt 22).
   Dort laufen echter Host, Client und Bot gegen die Regeln.
 - Allein im Browser: `index.html?fake=1` → Mehrspieler → Raum (1 gegen 1) → Starten; `?fake=3` mit «2 gegen 2».
 - `npm test` → `tools/test-net-2v2.mjs`: Lockstep, zu späte Befehle, Sperren, Cursor, Chat, Host wartet auf beide Partner, ganzes Match mit vier Bots.
+- `npm test` → `tools/test-net-robust.mjs`: Abbruch und 60-s-Aufgabe, 2vs2 allein weiter, autoPlace, Host-Wechsel ohne Doppeltes, Prüfungen, Version, Aufräumen, Fehler-Log.

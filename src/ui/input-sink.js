@@ -24,6 +24,7 @@ import { queueDeploy, surrender } from '../core/battle.js';
  * @property {() => void} surrender
  * @property {(stepFn: () => void) => boolean} [tryStep]  Netz: Tick nur rechnen, wenn das Lockstep-Tor offen ist
  * @property {boolean} [waiting]  Netz: wartet schon länger auf den Partner
+ * @property {boolean} [spectating]  Netz (Prompt 22): nur zuschauen, Absetzen geht nicht
  */
 
 /** Einzelspieler: Befehle gehen direkt in den lokalen Kampf. */

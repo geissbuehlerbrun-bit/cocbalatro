@@ -26,6 +26,17 @@ const OWN_BATTLE = `$battleKey.endsWith('_' + ${MY_SIDE})`;
 const SAME_SIDE = `${MY_SIDE} + '' === $side`;
 const LOCK_MS = CONFIG.net.lockSeconds * 1000;
 const EXPIRED = (/** @type {string} */ d) => `${d}.child('meta/createdAt').val() < now - ${TTL}`;
+const CLEAN_MS = CONFIG.net.cleanupMinutes * 60000;
+// beendet und Aufräumfrist vorbei (Prompt 22)
+const DONE = (/** @type {string} */ d) => `(${d}.child('meta/state').val() === 'finished' && ${d}.child('meta/finishedAt').val() < now - ${CLEAN_MS})`;
+const FREE = `(!data.exists() || ${EXPIRED('data')} || ${DONE('data')})`;
+const HOST_GONE = `${CONFIG.net.hostTimeoutSeconds * 1000}`;
+// Host-Wechsel: alter Host getrennt oder Herzschlag zu alt; Rest von meta bleibt gleich
+const TAKEOVER = `${MEMBER} && newData.child('hostId').val() === auth.uid`
+  + ` && (${R}.child('players/' + data.child('hostId').val() + '/connected').val() === false`
+  + ` || !data.child('hostHeartbeat').exists() || data.child('hostHeartbeat').val() < now - ${HOST_GONE})`
+  + " && newData.child('seed').val() === data.child('seed').val() && newData.child('mode').val() === data.child('mode').val()"
+  + " && newData.child('createdAt').val() === data.child('createdAt').val()";
 
 const rules = {
   rules: {
@@ -35,13 +46,15 @@ const rules = {
       $code: {
         '.validate': `$code.matches(/^[${LETTERS}]{${CONFIG.net.roomCodeLength}}$/)`,
         // nur zum Erstellen (Transaktion): freier oder abgelaufener Code
-        '.read': `${AUTH} && (!data.exists() || ${EXPIRED('data')})`,
-        '.write': `${AUTH} && (!data.exists() || ${EXPIRED('data')}) && newData.child('meta/hostId').val() === auth.uid`
-          + ` && newData.child('meta/createdAt').val() > now - 60000 && newData.child('players/' + auth.uid).exists()`,
+        // (oder beendet und Aufräumfrist vorbei); löschen: Host nach Match-Ende, jeder bei abgelaufenen
+        '.read': `${AUTH} && ${FREE}`,
+        '.write': `${AUTH} && ((${FREE} && newData.child('meta/hostId').val() === auth.uid`
+          + ` && newData.child('meta/createdAt').val() > now - 60000 && newData.child('players/' + auth.uid).exists())`
+          + ` || (!newData.exists() && (${EXPIRED('data')} || (data.child('meta/hostId').val() === auth.uid`
+          + ` && data.child('meta/state').val() === 'finished'))))`,
         meta: {
           '.read': AUTH,
-          '.write': `${AUTH} && data.exists() && ${FRESH} && (data.child('hostId').val() === auth.uid || (${MEMBER}`
-            + ` && ${R}.child('players/' + data.child('hostId').val() + '/connected').val() === false && newData.child('hostId').val() === auth.uid))`,
+          '.write': `${AUTH} && data.exists() && ${FRESH} && (data.child('hostId').val() === auth.uid || (${TAKEOVER}))`,
           '.validate': "newData.hasChildren(['hostId', 'mode', 'lives', 'tutorial', 'createdAt', 'state', 'seed', 'version'])",
           mode: { '.validate': "newData.val() === '1v1' || newData.val() === '2v2'" },
           lives: { '.validate': 'newData.isNumber() && newData.val() >= 1 && newData.val() <= 5' },
@@ -50,7 +63,9 @@ const rules = {
           createdAt: { '.validate': `newData.isNumber() && newData.val() <= now + 60000 && (!data.exists() || newData.val() === data.val() || data.val() < now - ${TTL})` },
           hostId: { '.validate': 'newData.isString()' },
           seed: { '.validate': 'newData.isNumber()' },
-          version: { '.validate': 'newData.isNumber()' },
+          version: { '.validate': 'newData.isString()' },
+          hostHeartbeat: { '.validate': 'newData.isNumber() && newData.val() <= now + 60000' },
+          finishedAt: { '.validate': 'newData.isNumber() && newData.val() <= now + 60000' },
           $other: { '.validate': false },
         },
         players: {
@@ -67,6 +82,11 @@ const rules = {
             bot: { '.validate': 'newData.isBoolean()' }, // Fake-Spieler (?fake=N)
             $other: { '.validate': false },
           },
+        },
+        // voller Zustand inkl. Geheimem für einen neuen Host (Prompt 22): nur der Host
+        hostState: {
+          '.read': HOST_OK,
+          '.write': HOST_OK,
         },
         // Match-Zustand: schreibt nur der Host
         match: {
@@ -133,6 +153,14 @@ const rules = {
               },
             },
             verdict: { '.write': HOST_OK },
+            // Prompt 22: ab diesem Befehl (key) zählt der Getrennte nicht mehr –
+            // setzt der Host, oder der Spieler selbst bei der Rückkehr; nur einmal
+            dropped: {
+              $uid: {
+                '.write': `${OK} && !data.exists() && (${HOST} || ($uid === auth.uid && ${OWN_BATTLE}))`,
+                '.validate': "newData.hasChildren(['key', 'tick']) && newData.child('key').isString() && newData.child('tick').isNumber()",
+              },
+            },
           },
         },
         // 2vs2: nur das eigene Team

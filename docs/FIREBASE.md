@@ -61,7 +61,10 @@ geheim. Die Sicherheit kommt allein aus den Regeln (Schritt 5).
 
 Was die Regeln erlauben:
 - Lesen und Schreiben nur für **Mitglieder** eines Raums (wer in `players` steht).
-- `meta` und `match` schreibt **nur der Host** (Ausnahme: ist der Host getrennt, darf ein Mitglied übernehmen).
+- `meta`, `match` und `hostState` schreibt **nur der Host**. Ist der Host getrennt oder sein Herzschlag älter als 5 s, darf ein Mitglied übernehmen (Rest von `meta` bleibt gleich).
+- `hostState` (voller Zustand für einen neuen Host) liest nur der Host.
+- Den Raum löschen darf der Host nach Match-Ende; abgelaufene Räume jeder.
+- Andere Spielversion (`meta.version`) → kein Beitritt.
 - Jeder Spieler schreibt nur **seinen eigenen** Eintrag `players/{uid}` und `ready/{uid}`.
 - Aktionen, Kampf-Eingaben und Pings nur mit der **eigenen uid**, nie überschreiben.
 - Schnappschüsse und Kampf-Resultate nur fürs **eigene Team** (oder vom Host).
@@ -71,7 +74,7 @@ Was die Regeln erlauben:
 - Aktionen liest nur der Host; Kampf-Eingaben und -Ergebnisse nur für die eigene Seite.
 
 Bei jeder Änderung an `database.rules.json` diesen Schritt wiederholen.
-**Wichtig (Prompt 21):** Die Regeln wurden für 2vs2 erweitert (Sperren, Cursor, Chat, Pings, Ergebnis pro Spieler). Bitte neu einfügen und veröffentlichen.
+**Wichtig (Prompt 22):** Die Regeln wurden wieder erweitert (Host-Herzschlag, Host-Wechsel, `hostState`, `dropped`, Aufräumen, Version als Text). Bitte neu einfügen und veröffentlichen.
 `database.rules.json` wird mit `node tools/make-rules.mjs` erzeugt. Bitte dort ändern, nicht in der JSON-Datei.
 
 ## 6. Domain freigeben

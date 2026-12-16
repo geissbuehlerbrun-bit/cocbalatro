@@ -69,6 +69,10 @@ export const PATHS = Object.freeze({
   /** Lockstep: Eingaben, die beim Partner zu spät ankamen (Host lässt sie weg) */
   late: (/** @type {string} */ code, /** @type {string} */ battleKey) => joinPath('rooms', code, 'battles', battleKey, 'late'),
   verdict: (/** @type {string} */ code, /** @type {string} */ battleKey) => joinPath('rooms', code, 'battles', battleKey, 'verdict'),
+  /** Prompt 22: getrennte Spieler eines Kampfs {tick, key} – ihre Befehle nach key zählen nicht */
+  dropped: (/** @type {string} */ code, /** @type {string} */ battleKey) => joinPath('rooms', code, 'battles', battleKey, 'dropped'),
+  /** Prompt 22: voller Match-Zustand für einen neuen Host (nur der Host darf lesen) */
+  hostState: (/** @type {string} */ code) => joinPath('rooms', code, 'hostState'),
   /** Pings im Kampf (2vs2), pro Kampf */
   pings: (/** @type {string} */ code, /** @type {string} */ battleKey) => joinPath('rooms', code, 'pings', battleKey),
   /** Team (2vs2): Sperren beim Verschieben, Partner-Cursor, Schnell-Chat – nur die eigene Seite */

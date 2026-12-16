@@ -15,7 +15,7 @@ import { NetMatchHost } from '../src/net/net-match.js';
 import { NetMatchClient } from '../src/net/net-client.js';
 import { Lockstep } from '../src/net/lockstep.js';
 import { TeamLink } from '../src/net/team.js';
-import { decodeInputs, decodeState, firstDesync, raidParams } from '../src/net/match-sync.js';
+import { decodeInputs, decodeState, encodeClock, firstDesync, lastEntryOf, raidParams } from '../src/net/match-sync.js';
 import { createMatch } from '../src/core/match.js';
 import { canDeployAt, createBattle, step } from '../src/core/battle.js';
 import { NetBot } from '../src/ui/net-bot.js';
@@ -41,8 +41,8 @@ function deployCell(battle, skip) {
   throw new Error('kein Feld');
 }
 
-/** Zwei Partner im selben Kampf. @param {(uid: string) => boolean} [goneA] */
-function pair(goneA) {
+/** Zwei Partner im selben Kampf. */
+function pair() {
   const clock = { t: 1_700_000_000_000 };
   const hub = new MemoryHub({ now: () => clock.t });
   const dbA = hub.client('a');
@@ -50,7 +50,7 @@ function pair(goneA) {
   const params = raid();
   const key = '1_lager_0';
   const A = new Lockstep({ db: dbA, code: 'TEST', key, battle: createBattle(params), playerId: 1,
-    partners: [{ uid: 'b', playerId: 2 }], isGone: goneA, log: () => {} }).start();
+    partners: [{ uid: 'b', playerId: 2 }], log: () => {} }).start();
   const B = new Lockstep({ db: dbB, code: 'TEST', key, battle: createBattle(params), playerId: 2,
     partners: [{ uid: 'a', playerId: 1 }], log: () => {} }).start();
   return { hub, clock, dbA, A, B, key, params };
@@ -84,18 +84,44 @@ function cell(b, skip) {
   return { cellX: c.x, cellY: c.y };
 }
 
-atest('Lockstep: Partner getrennt → allein weiter; zu später Befehl wird gemeldet und vom Host weggelassen', async () => {
-  const { A, B, dbA, key } = pair(() => true);
+atest('Lockstep: Host trennt Partner (dropped) → allein weiter; seine späteren Befehle zählen nicht', async () => {
+  const { A, B, dbA, hub, key } = pair();
+  const type = Object.keys(B.battle.reserve)[0];
+  for (let i = 0; i < 6; i++) { A.tryStep(() => step(A.battle)); B.tryStep(() => step(B.battle)); }
+  assert(B.deploy({ type, ...cell(B.battle, 0) }).ok, 'B setzt vor der Trennung ab');
+  const raw = await dbA.get(PATHS.inputs('TEST', key));
+  const last = lastEntryOf(raw, 'b');
+  assert(last.key !== '', 'letzter Eintrag von B gefunden');
+  // B verliert die Verbindung, setzt aber «offline» noch einmal ab (kommt später an)
+  await hub.client('host').set(`${PATHS.dropped('TEST', key)}/b`, last);
+  for (let i = 0; i < 40; i++) A.tryStep(() => step(A.battle));
+  assertEqual(A.battle.tick, 46, 'A läuft allein weiter');
+  assert(B.selfDropped, 'B weiss, dass er getrennt ist');
+  assertEqual(B.deploy({ type, ...cell(B.battle, 5) }).ok, false, 'B darf nicht mehr absetzen');
+  await hub.client('b2').set(`${PATHS.inputs('TEST', key)}/zzzz`, { uid: 'b', kind: 'deploy', playerId: 2, seq: 9, tick: 40, execTick: 45, type, cellX: 0, cellY: 0 });
+  const after = await dbA.get(PATHS.inputs('TEST', key));
+  const dropped = await dbA.get(PATHS.dropped('TEST', key));
+  assertEqual(decodeInputs(after).filter((i) => i.playerId === 2).length, 2, 'ohne Regel: 2 Befehle von B');
+  assertEqual(decodeInputs(after, null, { dropped }).filter((i) => i.playerId === 2).length, 1, 'mit Trennung: nur der erste zählt');
+  assertEqual(A.battle.inputs.filter((i) => i.playerId === 2).length, 1, 'A hat nur den ersten');
+});
+
+atest('Lockstep: zu später Befehl wird gemeldet und vom Host weggelassen', async () => {
+  const { A, B, hub, dbA, key } = pair();
+  const dbB = hub.client('b');
+  const base = PATHS.inputs('TEST', key);
   let late = '';
   B.onLate = (m) => { late = m; };
+  // B meldet Herzschläge bis Tick 40, A rechnet bis 30
+  for (let t = 0; t <= 40; t += 2) await dbB.set(`${base}/${dbB.newKey(base)}`, encodeClock(t, 2, 'b'));
   for (let i = 0; i < 30; i++) A.tryStep(() => step(A.battle));
-  assertEqual(A.battle.tick, 30, 'A läuft allein weiter');
+  assertEqual(A.battle.tick, 30, 'A bei Tick 30');
   const type = Object.keys(B.battle.reserve)[0];
   assert(B.deploy({ type, ...cell(B.battle, 0) }).ok, 'B setzt bei Tick 0 ab');
   assertEqual(A.lateIn, 1, 'bei A zu spät');
   assertEqual(B.lateOut, 1, 'B erfährt es');
   assert(late.includes('zu spät'), 'Meldung für B');
-  const raw = await dbA.get(PATHS.inputs('TEST', key));
+  const raw = await dbA.get(base);
   const lateList = await dbA.get(PATHS.late('TEST', key));
   assertEqual(decodeInputs(raw).length, 1, 'Befehl steht in der Liste');
   assertEqual(decodeInputs(raw, lateList).length, 0, 'Host lässt ihn weg');

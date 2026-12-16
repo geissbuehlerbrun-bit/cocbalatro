@@ -6,23 +6,29 @@
  * Ohne firebase-config.js läuft alles im Offline-Testmodus (ein Tab).
  * ?fake=N lässt N Bots dem eigenen Raum beitreten; Tipp auf einen Bot
  * trennt bzw. verbindet ihn.
+ * Prompt 22: enter({rejoin: code}) tritt einem laufenden Match wieder bei
+ * (vom Titelbild «Zurück ins Spiel»); beim Erstellen räumt der Host seine
+ * alten Räume auf.
  */
 import { CONFIG } from '../config.js';
 import { THEME } from '../render/theme.js';
 import { pixelText } from './pixel-font.js';
-import { PixelButton, UI, minTouch, pixelPanel } from './pixel-ui.js';
+import { PixelButton, UI, minTouch } from './pixel-ui.js';
 import { Toasts } from './toast.js';
 import { TileKeypad } from './lobby-keypad.js';
-import { hitRoom, renderRoom, shareCode } from './lobby-room.js';
+import { hitRoom, shareCode } from './lobby-room.js';
 import { startNetSession } from './net-session.js';
-import { drawCreate, drawMenu } from './lobby-draw.js';
+import { drawCreate, drawError, drawKeys, drawMenu, drawMessage, drawRoom } from './lobby-draw.js';
 import { NetMatchHost } from '../net/net-match.js';
 import { connect, fakeCount, hasFirebase } from '../net/net.js';
 import { spawnBot } from './bot-spawn.js';
 import { FakePlayers } from '../net/fake-players.js';
 import {
-  canStart, createRoom, joinRoom, keepPresence, leaveRoom, loadName, normalizeCode, saveName, startRoom, switchSide, watchRoom,
+  cleanupRooms, createRoom, joinRoom, keepPresence, leaveRoom, loadName, normalizeCode, saveName, startRoom, switchSide,
+  watchRoom,
 } from '../net/room.js';
+
+const HOSTED = 'koboldRaid.hostedRooms';
 
 const NET = CONFIG.net;
 const LIVES = CONFIG.match.lives;
@@ -37,6 +43,25 @@ function store() {
     return globalThis.localStorage ?? null;
   } catch {
     return null;
+  }
+}
+
+/** @param {string} key @returns {string[]} */
+function readList(key) {
+  try {
+    const v = JSON.parse(store()?.getItem(key) ?? '[]');
+    return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+/** @param {string} key @param {string[]} list */
+function writeList(key, list) {
+  try {
+    store()?.setItem(key, JSON.stringify(list));
+  } catch {
+    // kein Speicher
   }
 }
 
@@ -91,9 +116,11 @@ export class LobbyScene {
     this.launching = false;
   }
 
-  async enter() {
+  /** @param {{rejoin?: string}} [params] */
+  async enter(params = {}) {
     this.scenes.ticker = null;
     this.listenKeys(true);
+    this.rejoin = params.rejoin ?? '';
     if (this.room) return;
     this.state = 'connecting';
     try {
@@ -105,6 +132,7 @@ export class LobbyScene {
       return;
     }
     this.invite = normalizeCode(new URLSearchParams(globalThis.location?.search ?? '').get('raum') ?? '');
+    if (this.rejoin) { this.db.goOnline(); this.invite = this.rejoin; } // Rückkehr ins laufende Match
     if (!this.name) { this.nameKeys.reset(); this.state = 'name'; return; }
     this.state = 'menu';
     this.followInvite();
@@ -168,7 +196,12 @@ export class LobbyScene {
 
   async create() {
     const db = /** @type {import('../net/db.js').NetDb} */ (this.db);
-    const r = await this.busy('Raum wird erstellt …', () => createRoom(db, { ...this.options, name: this.name }));
+    const r = await this.busy('Raum wird erstellt …', async () => {
+      const old = await cleanupRooms(db, readList(HOSTED)).catch(() => readList(HOSTED)); // alte eigene Räume löschen
+      const made = await createRoom(db, { ...this.options, name: this.name });
+      writeList(HOSTED, made.ok ? [...old, made.code].slice(-10) : old);
+      return made;
+    });
     if (r?.ok) this.openRoom(r.code);
   }
 
@@ -195,7 +228,7 @@ export class LobbyScene {
   onRoom(room) {
     if (room.code !== this.code) return;
     const db = /** @type {import('../net/db.js').NetDb} */ (this.db);
-    if (!room.meta || room.meta.state === 'finished' || (this.room && !room.players[db.uid])) {
+    if (!room.meta || (room.meta.state === 'finished' && !this.session) || (this.room && !room.players[db.uid])) {
       this.close();
       this.toasts.show('Der Raum wurde geschlossen.');
       return;
@@ -204,6 +237,18 @@ export class LobbyScene {
     this.room = room;
     if (room.meta.state === 'playing' && !this.session && !this.launching) this.launch(room);
     if (before && before.meta.hostId !== db.uid && room.meta.hostId === db.uid && room.meta.state === 'lobby') this.toasts.show('Du bist jetzt Host.', false);
+  }
+
+  /** Test «App schliessen»: nur die Beobachtung beenden (kein Verlassen). */
+  detach() {
+    for (const stop of this.stops) stop();
+    this.stops = [];
+    this.session = null;
+    this.netHost = null;
+    this.room = null;
+    this.hits = null;
+    this.code = '';
+    this.state = 'menu';
   }
 
   /** Beobachtung beenden, zurück ins Menü. */
@@ -231,19 +276,25 @@ export class LobbyScene {
   async start() {
     const db = /** @type {import('../net/db.js').NetDb} */ (this.db);
     const host = new NetMatchHost(db, this.code);
+    this.netHost = host; // schon jetzt: meta «playing» startet die Sitzung evtl. noch während startRoom
     const r = await startRoom(db, this.code, (meta, players) => host.start(meta, players))
       .catch((err) => ({ ok: false, reason: `Netzwerkfehler: ${err.message ?? err}` }));
-    if (!r.ok) { this.toasts.show(/** @type {any} */ (r).reason); return; }
-    this.netHost = host;
+    if (!r.ok) { host.stop(); this.netHost = null; this.toasts.show(/** @type {any} */ (r).reason); }
   }
 
   /** Match läuft: Szenen übernehmen (auch nach Neuladen). @param {any} room */
   async launch(room) {
     this.launching = true;
     try {
+      const rejoin = room.code === this.rejoin;
+      this.rejoin = '';
       this.session = await startNetSession(this.scenes, {
-        db: /** @type {any} */ (this.db), room, host: this.netHost,
+        db: /** @type {any} */ (this.db), room, host: this.netHost, rejoin,
         onLeave: () => { this.session = null; this.netHost = null; this.scenes.go('lobby'); this.leave(); },
+        dev: {
+          close: () => this.detach(), // «App schliessen»: Raum nicht verlassen, Bots spielen weiter
+          bots: () => this.fakes.bots.map((b) => ({ name: b.name, online: b.online, toggle: () => this.fakes.toggle(b.uid) })),
+        },
       });
     } catch (err) {
       this.toasts.show(`Match: ${/** @type {Error} */ (err).message}`);
@@ -299,14 +350,14 @@ export class LobbyScene {
     pixelText(ctx, mode, width - 8, 10, { size: 6, align: 'right', color: hasFirebase() ? UI.green : UI.energy });
     if (this.fakes.count > 0) pixelText(ctx, `${this.fakes.count} Fake-Spieler`, width - 8, 20, { size: 6, align: 'right', color: UI.energy });
     const draw = {
-      connecting: () => this.drawMessage(ctx, 'Verbinde …'),
-      busy: () => this.drawMessage(ctx, this.busyText),
-      error: () => this.drawError(ctx, t),
-      name: () => this.drawKeys(ctx, t, 'Wie heisst du?', this.nameKeys, `${this.nameKeys.value}_`),
-      join: () => this.drawKeys(ctx, t, 'Raum-Code eingeben', this.codeKeys, this.codeSlots()),
+      connecting: () => drawMessage(this, ctx, 'Verbinde …'),
+      busy: () => drawMessage(this, ctx, this.busyText),
+      error: () => drawError(this, ctx, t),
+      name: () => drawKeys(this, ctx, t, 'Wie heisst du?', this.nameKeys, `${this.nameKeys.value}_`),
+      join: () => drawKeys(this, ctx, t, 'Raum-Code eingeben', this.codeKeys, this.codeSlots()),
       menu: () => drawMenu(this, ctx, t),
       create: () => drawCreate(this, ctx, t),
-      room: () => this.drawRoom(ctx, t),
+      room: () => drawRoom(this, ctx, t),
     };
     draw[this.state]();
     for (const b of this.buttons) b.render(ctx);
@@ -316,67 +367,5 @@ export class LobbyScene {
   /** «AB__» für die Code-Eingabe. */
   codeSlots() {
     return this.codeKeys.value.padEnd(NET.roomCodeLength, '_').split('').join(' ');
-  }
-
-  /** @param {CanvasRenderingContext2D} ctx @param {string} text */
-  drawMessage(ctx, text) {
-    const { width, height } = this.scenes.view;
-    const dots = '.'.repeat(1 + Math.floor(performance.now() / 400) % 3);
-    pixelText(ctx, text.replace(/ …$/, ''), width / 2, height / 2, { size: 8, align: 'center' });
-    pixelText(ctx, dots, width / 2, height / 2 + 16, { size: 8, align: 'center', color: UI.gold });
-  }
-
-  /** @param {CanvasRenderingContext2D} ctx @param {number} t */
-  drawError(ctx, t) {
-    const { width, height } = this.scenes.view;
-    pixelText(ctx, this.error, width / 2, height / 2 - 30, { size: 6, align: 'center', color: UI.red });
-    this.b.retry.place(width / 2 - 80, height / 2 + 10, 140, t);
-    this.b.back.place(width / 2 + 80, height / 2 + 10, 140, t);
-  }
-
-  /**
-   * Eingabe mit Kacheln.
-   * @param {CanvasRenderingContext2D} ctx @param {number} t @param {string} title
-   * @param {TileKeypad} pad @param {string} shown
-   */
-  drawKeys(ctx, t, title, pad, shown) {
-    const { width, height } = this.scenes.view;
-    pixelText(ctx, title, width / 2, 18, { size: 8, align: 'center', color: UI.gold });
-    const fw = Math.min(width - 40, 300);
-    pixelPanel(ctx, width / 2 - fw / 2, 30, fw, 30);
-    pixelText(ctx, shown, width / 2, 46, { size: 12, align: 'center' });
-    const bottom = this.buttons.length ? t + 16 : 8;
-    pad.layout(12, 68, width - 24, height - 68 - bottom, t);
-    pad.render(ctx);
-    this.b.back.place(70, height - t / 2 - 6, 120, t);
-  }
-
-  /** @param {CanvasRenderingContext2D} ctx @param {number} t */
-  drawRoom(ctx, t) {
-    const { width, height } = this.scenes.view;
-    const db = /** @type {import('../net/db.js').NetDb} */ (this.db);
-    const b = this.b;
-    const room = this.room;
-    const by = height - t / 2 - 8;
-    if (!room) { this.drawMessage(ctx, 'Lade Raum …'); b.leave.place(width / 2, by, 160, t); return; }
-    const w = Math.min(width - 24, 460);
-    this.hits = renderRoom(ctx, { x: width / 2 - w / 2, y: 8, w, h: height - t - 24 }, room, db.uid, (uid) => this.fakes.has(uid), t);
-    if (room.meta.state === 'playing') {
-      this.hits = null;
-      pixelPanel(ctx, width / 2 - 150, by - t - 34, 300, 28, UI.greenDark, UI.green);
-      pixelText(ctx, 'Match läuft …', width / 2, by - t - 20, { size: 6, align: 'center' });
-      b.leave.place(width / 2, by, 160, t);
-      return;
-    }
-    const host = room.meta.hostId === db.uid;
-    const ready = canStart(room);
-    b.start.visible = host && ready;
-    b.share.place(width / 2 - 170, by, 150, t);
-    b.start.place(width / 2, by, 150, t);
-    b.leave.place(width / 2 + 170, by, 150, t);
-    if (!b.start.visible) {
-      const wait = host ? 'Warte auf alle Spieler …' : 'Warte auf den Host …';
-      pixelText(ctx, wait, width / 2, by, { size: 6, align: 'center', color: UI.dim });
-    }
   }
 }

@@ -14,6 +14,10 @@
  * 2vs2 (Prompt 21): Kämpfe laufen im Lockstep mit dem Partner
  * (src/net/lockstep.js), dazu Pings; in der Bauphase Sperren, Partner-Cursor,
  * Bereit-Anzeige und Schnell-Chat (build-coop.js, src/net/team.js).
+ * Prompt 22: Herzschlag, Banner für getrennte Mitspieler, Host-Übernahme
+ * (net-watch.js). Nach dem Wiederverbinden mitten in einem Kampf schaut man
+ * zu (spectate) und spielt ab dem nächsten wieder mit; wer selbst als
+ * getrennt eingetragen wurde, schaut ebenfalls nur noch zu.
  */
 import { CONFIG } from '../config.js';
 import { BUILD_PHASES, readyAllowed } from '../core/match-phases.js';
@@ -22,6 +26,7 @@ import { KOBOLD_LAYOUTS } from '../../data/kobold-layouts.js';
 import { Lockstep } from '../net/lockstep.js';
 import { PingLink, TeamLink } from '../net/team.js';
 import { BuildCoop } from './build-coop.js';
+import { NetWatch } from './net-watch.js';
 
 /**
  * @typedef {object} NetControllerOptions
@@ -31,6 +36,7 @@ import { BuildCoop } from './build-coop.js';
  * @property {Array<{tick: () => void}>} [extras] Fake-Bots
  * @property {string} [opponentName]
  * @property {(msg: string) => void} [toast]  kurze Meldung in der aktuellen Szene
+ * @property {boolean} [rejoin]  wieder verbunden: ein laufender Kampf wird nur zugeschaut
  */
 
 export class NetMatchController {
@@ -60,12 +66,19 @@ export class NetMatchController {
     /** @type {number} Server-Zeit, ab der das Match-Ende gezeigt wird */
     this.endAt = 0;
     this.stats = { longestTicks: 0, troopScore: /** @type {Record<string, number>} */ ({}) };
+    /** erste Phase nach dem Wiederverbinden: laufender Kampf → zuschauen */
+    this.rejoin = Boolean(o.rejoin);
+    this.watch = new NetWatch({
+      client: this.client, toast: (m) => this.toast(m), getHost: () => this.host, setHost: (h) => { this.host = h; },
+    });
   }
 
   /** Ein Logik-Tick (10 pro Sekunde). */
   tick() {
     this.host?.tick();
     for (const x of this.extras) x.tick();
+    this.client.pulse();
+    this.watch.tick();
     if (this.ended) return;
     const m = this.client.match;
     if (!m) return;
@@ -81,6 +94,12 @@ export class NetMatchController {
   /** @param {any} m */
   enterPhase(m) {
     this.wantPvp = false;
+    const rejoin = this.rejoin;
+    this.rejoin = false;
+    if (rejoin && (m.phase === 'raidLager' || m.phase === 'raidFestung' || m.phase === 'pvp')) {
+      this.spectate(m);
+      return;
+    }
     if (m.phase !== 'pvp' && m.phase !== 'result' && m.phase !== 'finished') { this.snaps = null; this.oppRec = null; }
     if (BUILD_PHASES.includes(m.phase)) { this.view.build(this.buildHost()); return; }
     switch (m.phase) {
@@ -102,6 +121,46 @@ export class NetMatchController {
   /** @param {string} title */
   waitCard(title) {
     this.view.card({ title, hold: true }, () => {});
+  }
+
+  // --- Zuschauen (Prompt 22) ---
+
+  /**
+   * Wieder verbunden mitten in einem Kampf: sich als getrennt eintragen
+   * (eigene Befehle danach zählen nicht) und – falls ein Partner noch
+   * kämpft – live zuschauen; sonst warten.
+   * @param {any} m
+   */
+  async spectate(m) {
+    const c = this.client;
+    const kind = /** @type {'lager' | 'festung' | 'pvp'} */ (battleKind(m.phase));
+    const key = c.myBattleKey(kind);
+    const phaseKey = this.phaseKey;
+    this.waitCard('Verbinde mit dem Kampf …');
+    await c.dropSelf(key).catch(() => {});
+    const done = Boolean(m.pendingResults?.[String(c.side)]);
+    const fighting = this.partners().filter((p) => c.players[p.uid]?.connected !== false);
+    if (this.phaseKey !== phaseKey) return;
+    if (done || fighting.length === 0) {
+      this.waitCard(kind === 'pvp' ? 'Gleich beginnt die nächste Ante' : 'Dein Kampf läuft ohne dich zu Ende');
+      if (kind === 'pvp') this.pvpSeen = true;
+      return;
+    }
+    let params;
+    if (kind === 'pvp') {
+      const [own, opp] = await Promise.all([c.snapshot(m.ante, c.side), c.snapshot(m.ante, 1 - c.side)]).catch(() => [null, null]);
+      if (!own || !opp || this.phaseKey !== phaseKey) { this.waitCard('Gleich beginnt die nächste Ante'); this.pvpSeen = true; return; }
+      params = pvpParams(m, own, opp, c.side);
+    } else {
+      params = raidParams(m, m.sides[c.side], c.side, kind);
+    }
+    this.battle(key, {
+      params, title: 'Zuschauer', ante: m.ante, spectator: true,
+      onDone: () => {
+        if (kind === 'pvp') this.pvpSeen = true;
+        if (this.phaseKey === phaseKey) this.waitCard(kind === 'pvp' ? 'Gleich beginnt die nächste Ante' : 'Warte auf den Gegner …');
+      },
+    });
   }
 
   // --- Kobold-Raids ---
@@ -146,18 +205,22 @@ export class NetMatchController {
     const pings = coop ? new PingLink(c.db, c.code, key).listen() : null;
     /** @type {Lockstep | null} */
     let lock = null;
+    const { spectator = false, ...rest } = setup;
     this.view.battle({
-      ...setup, playerId: c.playerId, color: CONFIG.net.sideColors[c.side],
+      ...rest, playerId: c.playerId, color: CONFIG.net.sideColors[c.side],
       coop: coop ? { players: [c, ...partners].sort((a, b) => a.slot - b.slot).map((p) => p.playerId), pings, uid: c.uid } : undefined,
       makeSink: (/** @type {any} */ b, /** @type {number} */ id) => {
-        lock = new Lockstep({ db: c.db, code: c.code, key, battle: b, playerId: id, partners, isGone: (uid) => c.isGone(uid) }).start();
+        lock = new Lockstep({ db: c.db, code: c.code, key, battle: b, playerId: id, partners, spectator }).start();
         lock.onLate = (msg) => this.toast(msg);
+        lock.onSelfDrop = () => this.toast('Verbindung war zu lange weg – du schaust zu.');
         this.active = { lock, pings };
         return lock;
       },
       onEnd: (/** @type {any} */ rec) => {
-        this.record(rec);
-        c.report(key, rec, { sent: lock?.sent ?? 0, hashes: lock?.hashes ?? [] }).catch((err) => console.warn('Ergebnis melden:', err));
+        if (!lock?.spectating) {
+          this.record(rec);
+          c.report(key, rec, { sent: lock?.sent ?? 0, hashes: lock?.hashes ?? [] }).catch((err) => console.warn('Ergebnis melden:', err));
+        }
         lock?.stop();
       },
     });
@@ -317,6 +380,7 @@ export class NetMatchController {
   /** Alles beenden (Menü, Verlassen). */
   stop() {
     this.ended = true;
+    this.watch.stop();
     this.stopBattle();
     this.team?.stop();
     this.host?.stop();

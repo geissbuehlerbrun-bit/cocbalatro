@@ -459,7 +459,7 @@ export const CONFIG = deepFreeze({
     roomCodeLength: 4,
     rng: 'mulberry32',
     // Multiplayer-Unterbau (Prompt 19)
-    protocolVersion: 1, // steht in rooms/{code}/meta/version
+    gameVersion: '0.22.0', // Spielversion, steht in rooms/{code}/meta/version (Prompt 22: andere Version = kein Beitritt)
     codeLetters: 'ABCDEFGHJKLMNPQRSTUVWXYZ', // ohne I und O (Verwechslung mit 1 und 0)
     roomTtlHours: 6, // danach ist ein Raum ungültig (auch in database.rules.json)
     createTries: 20, // so viele Codes werden höchstens ausprobiert
@@ -484,6 +484,16 @@ export const CONFIG = deepFreeze({
     chatBubbleSeconds: 4,
     quickChat: ['Ich baue Verteidigung', 'Ich bilde Truppen aus', 'Spar Energie!', 'Mauern upgraden?', 'Bereit!', 'Warte kurz'],
     lagOptionsMs: [0, 150, 400], // Entwicklermenü: künstliche Verzögerung aller Netz-Nachrichten
+    // Robustheit (Prompt 22)
+    presenceBeatSeconds: 1, // jedes Gerät schreibt players/{uid}/lastSeen so oft
+    goneAfterSeconds: 3, // fehlt der Herzschlag länger, gilt der Spieler als getrennt
+    hostBeatSeconds: 1, // Host schreibt meta/hostHeartbeat so oft
+    hostTimeoutSeconds: 5, // fehlt er länger, übernimmt der verbundene Spieler mit der kleinsten uid
+    dropCheckMs: 500, // Host prüft im Kampf so oft, ob jemand getrennt ist
+    spectatorCatchUpTicks: 30, // Zuschauer holt höchstens so viele Ticks pro Tick auf
+    cleanupMinutes: 10, // Raum wird so lange nach Match-Ende vom Host gelöscht
+    logMax: 300, // Fehler-Log: so viele Einträge werden lokal behalten
+    devDropSeconds: 10, // Entwicklermenü «Funkloch»: Verbindung so lange weg
   },
 
   // SPEC 13 – Balancing-Zielwerte (für Bot-Tests in tools/)

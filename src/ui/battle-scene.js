@@ -22,7 +22,7 @@ import { ResultCard } from './battle-result-card.js';
 import { PixelButton, UI, minTouch } from './pixel-ui.js';
 import { loadPixelFont, pixelText } from './pixel-font.js';
 import { battleTarget } from './battle-tutorial.js';
-import { drawConfirm, drawCountdown, drawWaiting, resultInfoOf } from './battle-overlays.js';
+import { drawConfirm, drawCountdown, drawSpectator, drawWaiting, resultInfoOf } from './battle-overlays.js';
 import { PingMenu } from './battle-coop.js';
 
 const UIC = CONFIG.battleUi;
@@ -303,6 +303,7 @@ export class BattleScene {
     if (this.waiting(now)) drawWaiting(ctx, view, now);
     if (!replay) this.pingMenu?.render(ctx, view, cam, this.setup.coop?.uid ?? '', now);
     if (this.phase === 'fight' && this.sink.waiting) drawWaiting(ctx, view, now, 'Warte auf Partner');
+    if (!replay && this.sink.spectating) drawSpectator(ctx, view);
     if (this.confirming) drawConfirm(this, ctx, view);
     this.card.render(ctx, view, now);
   }

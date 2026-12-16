@@ -50,6 +50,7 @@ export class NetBot {
   /** Ein Logik-Tick (10 pro Sekunde). */
   tick() {
     const c = this.client;
+    c.pulse(); // Herzschlag (Prompt 22)
     const m = c.match;
     if (!m || m.phase === 'finished') { this.stopFight(); return; }
     this.jobs.work();
@@ -167,7 +168,7 @@ export class NetBot {
       rng, difficulty: attack, kobold: params.mode === 'kobold', canDeploy: (x, y) => canDeployAt(battle, x, y),
     });
     const lock = new Lockstep({
-      db: c.db, code: c.code, key, battle, playerId: c.playerId, partners: c.partners(), isGone: (uid) => c.isGone(uid),
+      db: c.db, code: c.code, key, battle, playerId: c.playerId, partners: c.partners(),
       log: (msg) => this.log.push(msg),
     }).start();
     this.fight = { key, battle, lock, plan, i: 0 };

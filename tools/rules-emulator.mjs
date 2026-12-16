@@ -2,10 +2,14 @@
 // Anleitung: docs/FIREBASE.md, Abschnitt «Regeln lokal prüfen».
 // Teil 1: Lobby und Raum. Teil 2: Netz-Match 1vs1 mit echtem Host, Client und Bot.
 // Teil 3: 2vs2 (Sperren, Cursor, Chat, Pings, Ergebnisse pro Spieler, Herzschläge).
+// Teil 4: Robustheit (Host-Herzschlag, hostState, Host-Wechsel, dropped, Aufräumen, Version).
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
 import { readFileSync } from 'node:fs';
 const { createRoom, joinRoom, switchSide, startRoom, leaveRoom, keepPresence } = await import('../src/net/room.js');
 const { PATHS } = await import('../src/net/db.js');
+const { CONFIG } = await import('../src/config.js');
+const { takeOver } = await import('../src/net/host-watch.js');
+const { removeIfDone } = await import('../src/net/room.js');
 const { NetMatchHost } = await import('../src/net/net-match.js');
 const { NetMatchClient } = await import('../src/net/net-client.js');
 const { NetBot } = await import('../src/ui/net-bot.js');
@@ -72,7 +76,7 @@ await env.withSecurityRulesDisabled(async (ctx) => {
   const expire = () => admin.ref(PATHS.meta(code) + '/createdAt').set(Date.now() - 7 * 3600 * 1000);
   await check('alter Raum über 6 h: frei für neuen Host', (async () => {
     await expire();
-    const r = await net('neu').transaction(PATHS.room(code), () => ({ meta: { hostId: 'neu', mode: '1v1', lives: 3, tutorial: 'kurz', createdAt: Date.now(), state: 'lobby', seed: 1, version: 1 }, players: { neu: { name: 'Neu', side: 0, slot: 0, connected: true, lastSeen: Date.now(), color: 'blau' } } }));
+    const r = await net('neu').transaction(PATHS.room(code), () => ({ meta: { hostId: 'neu', mode: '1v1', lives: 3, tutorial: 'kurz', createdAt: Date.now(), state: 'lobby', seed: 1, version: CONFIG.net.gameVersion }, players: { neu: { name: 'Neu', side: 0, slot: 0, connected: true, lastSeen: Date.now(), color: 'blau' } } }));
     if (!r.committed) throw new Error('nicht übernommen');
   })());
   await check('Mitglied eines abgelaufenen Raums schreibt nicht mehr', (async () => {
@@ -187,6 +191,47 @@ await check('Beide Partner melden ihr Ergebnis', (async () => {
 await check('Ergebnis zweimal NICHT', assertFails(P[0].raw.ref(PATHS.result(c3, myKey, 't1')).set({ stars: 3, percent: 100, ticks: 1, checksum: 1 })));
 await check('«zu spät» melden', assertSucceeds(P[0].raw.ref(PATHS.late(c3, myKey) + '/k1').set({ uid: 't1', from: mate.uid, tick: 40 })));
 await check('«zu spät» im fremden Kampf NICHT', assertFails(P[0].raw.ref(PATHS.late(c3, foeKey) + '/k1').set({ uid: 't1', from: foe.uid, tick: 40 })));
+console.log('Teil 4: Robustheit (Prompt 22)');
+await check('Host schreibt Herzschlag', assertSucceeds(H.raw.ref(PATHS.meta(c2) + '/hostHeartbeat').set(TS)));
+await check('Gabi schreibt Herzschlag NICHT', assertFails(G.raw.ref(PATHS.meta(c2) + '/hostHeartbeat').set(TS)));
+await check('hostState: Host liest', assertSucceeds(H.raw.ref(PATHS.hostState(c2)).get()));
+await check('hostState: Gabi liest NICHT', assertFails(G.raw.ref(PATHS.hostState(c2)).get()));
+await check('hostState: Gabi schreibt NICHT', assertFails(G.raw.ref(PATHS.hostState(c2)).set({ state: '{}' })));
+const pl2 = await G.get(PATHS.players(c2));
+await check('Übernahme bei frischem Herzschlag NICHT', (async () => { if (await takeOver(G, c2, 'hana', pl2)) throw new Error('übernommen'); })());
+await check('Übernahme direkt geschrieben NICHT', assertFails(G.raw.ref(PATHS.meta(c2) + '/hostId').set('gabi')));
+await env.withSecurityRulesDisabled(async (ctx) => { await ctx.database().ref(PATHS.meta(c2) + '/hostHeartbeat').set(Date.now() - 6000); });
+await check('Übernahme mit anderem seed NICHT', assertFails(G.raw.ref(PATHS.meta(c2)).update({ hostId: 'gabi', seed: 42 })));
+await check('Herzschlag über 5 s alt: Gabi übernimmt (Transaktion)', (async () => { if (!(await takeOver(G, c2, 'hana', pl2))) throw new Error('nicht übernommen'); })());
+await check('Fremder übernimmt NICHT', assertFails(X.raw.ref(PATHS.meta(c2) + '/hostId').set('mallory')));
+await check('neuer Host liest hostState', assertSucceeds(G.raw.ref(PATHS.hostState(c2)).get()));
+await check('alter Host liest hostState NICHT mehr', assertFails(H.raw.ref(PATHS.hostState(c2)).get()));
+const dk = '9_lager_0';
+await check('Host trägt Hana als getrennt ein', assertSucceeds(G.raw.ref(PATHS.dropped(c2, dk) + '/hana').set({ key: '-abc', tick: 40 })));
+await check('getrennt nur einmal', assertFails(G.raw.ref(PATHS.dropped(c2, dk) + '/hana').set({ key: '-xyz', tick: 90 })));
+await check('Hana trägt sich bei Rückkehr selbst ein', assertSucceeds(H.raw.ref(PATHS.dropped(c2, '9_pvp_0') + '/hana').set({ key: '', tick: 0 })));
+await check('Hana trägt Gabi NICHT ein', assertFails(H.raw.ref(PATHS.dropped(c2, '9_lager_1') + '/gabi').set({ key: '', tick: 0 })));
+await check('getrennt ohne tick NICHT', assertFails(G.raw.ref(PATHS.dropped(c2, '9_pvp_1') + '/hana').set({ key: '' })));
+await check('Raum löschen während Match NICHT', assertFails(G.raw.ref(PATHS.room(c2)).remove()));
+await check('Host beendet (finishedAt)', assertSucceeds(G.raw.ref(PATHS.meta(c2)).update({ state: 'finished', finishedAt: TS })));
+await check('Nicht-Host löscht beendeten Raum NICHT', assertFails(H.raw.ref(PATHS.room(c2)).remove()));
+await env.withSecurityRulesDisabled(async (ctx) => { await ctx.database().ref(PATHS.meta(c2) + '/finishedAt').set(Date.now() - 11 * 60000); });
+await check('Host räumt nach 10 min auf (removeIfDone)', (async () => {
+  if (!(await removeIfDone(G, c2))) throw new Error('nicht gelöscht');
+  await env.withSecurityRulesDisabled(async (ctx) => { if ((await ctx.database().ref(PATHS.room(c2)).get()).exists()) throw new Error('noch da'); });
+})());
+await env.withSecurityRulesDisabled(async (ctx) => {
+  await ctx.database().ref(PATHS.meta(code)).update({ state: 'finished', finishedAt: Date.now() - 11 * 60000 });
+});
+await check('beendeter Raum nach 10 min: Code frei für neuen Host', (async () => {
+  const r = await net('neu2').transaction(PATHS.room(code), () => ({ meta: { hostId: 'neu2', mode: '1v1', lives: 3, tutorial: 'kurz', createdAt: Date.now(), state: 'lobby', seed: 1, version: CONFIG.net.gameVersion }, players: { neu2: { name: 'Neu', side: 0, slot: 0, connected: true, lastSeen: Date.now(), color: 'blau' } } }));
+  if (!r.committed) throw new Error('nicht übernommen');
+})());
+await env.withSecurityRulesDisabled(async (ctx) => { await ctx.database().ref(PATHS.meta(c3) + '/version').set('0.1.0'); });
+await check('alte Version: «Bitte Spiel aktualisieren»', (async () => {
+  const r = await joinRoom(net('alt'), c3, 'Alt');
+  if (r.ok || !r.update) throw new Error(JSON.stringify(r));
+})());
 console.log(fail ? `${fail} FEHLER` : 'alle Regeln-Tests bestanden');
 await env.cleanup();
 process.exit(fail ? 1 : 0);

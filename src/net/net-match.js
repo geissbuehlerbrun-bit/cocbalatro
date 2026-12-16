@@ -14,17 +14,24 @@
  *     hashEveryTicks) ein Gerät vom Host-Ergebnis abwich
  * Alles, was der Host weiss, steht auch in Firebase: lädt er die Seite neu
  * oder übernimmt ein anderer, geht es mit resume() weiter.
+ * Prompt 22: Nach JEDER Zustandsänderung schreibt der Host zusätzlich den
+ * vollen Zustand nach hostState/ (nur für den Host lesbar). Jede Aktion
+ * hat ihre push-ID; acks halten pro Spieler die letzte verarbeitete fest,
+ * darum wird nach einem Host-Wechsel nichts doppelt angewendet. Eingehende
+ * Daten werden geprüft (validate.js); Trennungen, Aufgaben, Herzschlag und
+ * Aufräumen erledigt die HostGuard (host-guard.js).
  */
 import { CONFIG } from '../config.js';
 import { advance, applyAction, createMatch, setReady, submitPvpResult, submitRaidResult } from '../core/match.js';
-import { createBattle, loadInputs } from '../core/battle.js';
 import { BattleJobs } from '../ui/battle-jobs.js';
 import { PATHS } from './db.js';
 import {
-  battleKey, battleKind, battleLeadMs, decodeHashes, decodeInputs, decodeState, encodePublic, encodeSide,
-  firstDesync, joinMatch, playerIdFor, pvpParams, raidParams, tickAt,
+  battleKey, battleKind, battleLeadMs, decodeState, encodePublic, encodeSide, joinMatch, playerIdFor, tickAt,
 } from './match-sync.js';
-import { recordHash } from './lockstep.js';
+import { checkAllDropped, verifyBattle } from './host-verify.js';
+import { HostGuard } from './host-guard.js';
+import { NETLOG } from './net-log.js';
+import { invalidAction } from './validate.js';
 
 /** Kampfphasen mit Vorlauf. */
 const BATTLE_PHASES = ['raidLager', 'raidFestung', 'pvp'];
@@ -40,7 +47,12 @@ export class NetMatchHost {
     this.code = code;
     this.jobs = o.jobs ?? new BattleJobs();
     const out = o.log ?? ((/** @type {string} */ msg) => console.warn(`[Host ${code}] ${msg}`));
-    this.log = (/** @type {string} */ msg) => { this.reports.push(msg); out(msg); };
+    /** @param {string} msg @param {'desync' | 'abgelehnt' | 'verbindung' | 'host' | 'fehler'} [kind] */
+    this.log = (msg, kind = msg.startsWith('Desync') ? 'desync' : 'host') => {
+      this.reports.push(msg);
+      NETLOG.add(kind, msg);
+      out(msg);
+    };
     /** @type {any} */
     this.match = null;
     this.startAt = 0;
@@ -66,6 +78,9 @@ export class NetMatchHost {
     this.lastFlush = 0;
     this.stopped = false;
     this.snapAnte = 0;
+    /** @type {Record<string, Record<string, {tick: number, key: string}>>} Kampf → getrennte Spieler */
+    this.drops = {};
+    this.guard = new HostGuard(this);
   }
 
   /**
@@ -83,21 +98,43 @@ export class NetMatchHost {
     this.match = r.match;
     this.startAt = this.db.serverNow() + battleLeadMs(); // erste Phase ist ein Kampf
     await this.db.update(PATHS.match(this.code), this.encodeAll());
-    await this.db.update(PATHS.meta(this.code), { seed, state: 'playing' });
+    await this.db.set(PATHS.hostState(this.code), this.encodeHostState());
+    await this.db.update(PATHS.meta(this.code), { seed, state: 'playing', hostHeartbeat: this.db.serverTimestamp() });
     this.listen();
     this.enterBattlePhase();
   }
 
-  /** Nach Neuladen oder Host-Wechsel: Zustand aus Firebase lesen. */
+  /**
+   * Nach Neuladen oder Host-Wechsel: Zustand aus Firebase lesen – zuerst den
+   * vollen Zustand aus hostState/, sonst aus match/ und den Snapshots.
+   */
   async resume() {
-    const [pubRec, s0, s1, players] = await Promise.all([
-      this.db.get(PATHS.matchPublic(this.code)), this.db.get(PATHS.side(this.code, 0)),
-      this.db.get(PATHS.side(this.code, 1)), this.db.get(PATHS.players(this.code)),
+    const [full, players] = await Promise.all([
+      this.db.get(PATHS.hostState(this.code)).catch(() => null), this.db.get(PATHS.players(this.code)),
+    ]);
+    this.seatPlayers(players ?? {});
+    const m = decodeState(full);
+    if (m && Array.isArray(m.sides)) {
+      this.match = m;
+      this.startAt = full.startAt;
+      this.acks = { ...(full.acks ?? {}) };
+      this.snapAnte = full.snapAnte ?? 0;
+      this.log(`Übernehme das Match (Ante ${m.ante}, ${m.phase})`, 'host');
+    } else {
+      await this.resumeFromMatch();
+    }
+    this.listen();
+    this.enterBattlePhase(false);
+  }
+
+  /** Rückfall ohne hostState: öffentlicher Teil + beide Seiten + Snapshots. */
+  async resumeFromMatch() {
+    const [pubRec, s0, s1] = await Promise.all([
+      this.db.get(PATHS.matchPublic(this.code)), this.db.get(PATHS.side(this.code, 0)), this.db.get(PATHS.side(this.code, 1)),
     ]);
     const pub = decodeState(pubRec);
     const sides = [decodeState(s0), decodeState(s1)];
     if (!pub || !sides[0] || !sides[1]) throw new Error('Kein Match zum Fortsetzen.');
-    this.seatPlayers(players ?? {});
     this.acks = { ...(s0?.acks ?? {}), ...(s1?.acks ?? {}) };
     this.startAt = pubRec.startAt;
     let snapshots = null;
@@ -106,8 +143,6 @@ export class NetMatchHost {
       if (snaps[0] && snaps[1]) { snapshots = { 0: decodeState(snaps[0]), 1: decodeState(snaps[1]) }; this.snapAnte = pub.ante; }
     }
     this.match = joinMatch(pub, sides, snapshots);
-    this.listen();
-    this.enterBattlePhase(false);
   }
 
   /** @param {Record<string, any>} players */
@@ -121,6 +156,7 @@ export class NetMatchHost {
   listen() {
     this.stops.push(this.db.onChildAdded(PATHS.actions(this.code), (key, value) => this.queue.push({ key, value })));
     this.stops.push(this.db.onValue(PATHS.players(this.code), (v) => { this.players = v ?? {}; }));
+    this.stops.push(this.guard.listen());
   }
 
   stop() {
@@ -150,7 +186,9 @@ export class NetMatchHost {
 
   /** Ein Logik-Tick (10 pro Sekunde). */
   tick() {
-    if (!this.match || this.stopped || this.match.phase === 'finished') return;
+    if (!this.match || this.stopped) return;
+    this.guard.tick();
+    if (this.stopped || this.match.phase === 'finished') return;
     this.jobs.work();
     while (this.queue.length > 0) this.handleAction(/** @type {{key: string, value: any}} */ (this.queue.shift()));
     this.checkCollected();
@@ -175,18 +213,20 @@ export class NetMatchHost {
     /** @type {any} */
     let a = {};
     try {
-      a = typeof value.action === 'string' ? JSON.parse(value.action) : {};
+      a = typeof value.action === 'string' && value.action.length < 20000 ? JSON.parse(value.action) : {};
     } catch {
       a = {};
     }
-    const r = a.type === 'ready'
+    const bad = invalidAction(a);
+    const r = bad ? { ok: false, reason: bad } : a.type === 'ready'
       ? setReady(this.match, seat.playerId, Boolean(a.ready))
       : applyAction(this.match, seat.playerId, { ...a, sideId: seat.side });
     if (!r.ok) {
+      NETLOG.add('abgelehnt', `Spieler ${seat.playerId}: ${a.type ?? '?'} – ${r.reason}`);
       this.db.set(`${PATHS.actionsResult(this.code)}/${key}`, { uid, ok: false, reason: r.reason }).catch(() => {});
       return;
     }
-    this.match = r.match;
+    this.match = /** @type {any} */ (r).match;
     if (a.type === 'ready') this.dirty.pub = true;
   }
 
@@ -228,6 +268,10 @@ export class NetMatchHost {
     for (const side of m.sides) {
       const key = battleKey(m.ante, kind, side.sideId);
       if (m.pendingResults[String(side.sideId)]) continue;
+      this.watching.set(`${key}/dropped`, this.db.onValue(PATHS.dropped(this.code, key), (v) => {
+        this.drops[key] = { ...(this.drops[key] ?? {}), ...(v ?? {}) };
+        this.checkCollected();
+      }));
       this.watching.set(key, this.db.onValue(PATHS.results(this.code, key), (all) => {
         if (!all || this.checked.has(key)) return;
         const c = this.collecting.get(key)
@@ -239,16 +283,23 @@ export class NetMatchHost {
     }
   }
 
-  /** Spieler einer Seite, deren Ergebnis erwartet wird (nicht getrennt). @param {number} sideId */
-  expectedUids(sideId) {
-    return Object.keys(this.seats).filter((uid) => this.seats[uid].side === sideId && this.players[uid]?.connected !== false);
+  /**
+   * Spieler einer Seite, deren Ergebnis erwartet wird: nicht getrennt (im
+   * Kampf eingetragen) und nicht gerade weg.
+   * @param {number} sideId @param {string} [key]
+   */
+  expectedUids(sideId, key = '') {
+    const drops = this.drops[key] ?? {};
+    return Object.keys(this.seats).filter((uid) => this.seats[uid].side === sideId && !drops[uid]
+      && this.players[uid]?.connected !== false);
   }
 
   /** Alle Partner gemeldet oder Wartezeit um → nachrechnen. */
   checkCollected() {
     const now = this.db.serverNow();
+    this.checkAllDropped();
     for (const [key, c] of this.collecting) {
-      const all = this.expectedUids(c.sideId).every((uid) => c.reports[uid]);
+      const all = this.expectedUids(c.sideId, key).every((uid) => c.reports[uid]);
       if (!all && now < c.until) continue;
       this.collecting.delete(key);
       this.checked.add(key);
@@ -256,65 +307,18 @@ export class NetMatchHost {
     }
   }
 
-  /**
-   * Gemeldete Ergebnisse nachrechnen und ins Match übernehmen. Es gilt immer
-   * das Host-Ergebnis; Abweichungen landen im Desync-Bericht.
-   * @param {string} key @param {number} sideId @param {'lager' | 'festung' | 'pvp'} kind
-   * @param {Record<string, any>} reports uid → gemeldetes Ergebnis
-   */
-  async verify(key, sideId, kind, reports) {
-    const m = this.match;
-    const [raw, late] = await Promise.all([
-      this.db.get(PATHS.inputs(this.code, key)).catch(() => null), this.db.get(PATHS.late(this.code, key)).catch(() => null),
-    ]);
-    const inputs = decodeInputs(raw, late);
-    if (late) this.log(`${key}: ${Object.keys(late).length} Befehl(e) kamen beim Partner zu spät und zählen nicht`);
-    for (const [uid, rep] of Object.entries(reports)) {
-      const pid = this.seats[uid]?.playerId;
-      const n = inputs.filter((i) => i.playerId === pid).length;
-      if (Number.isInteger(rep.inputCount) && n !== rep.inputCount) this.log(`${key}: von Spieler ${pid} ${n} statt ${rep.inputCount} Eingaben angekommen`);
-    }
-    const snaps = m.snapshots;
-    const params = kind === 'pvp'
-      ? pvpParams(m, snaps[String(sideId)], snaps[String(1 - sideId)], sideId)
-      : raidParams(m, m.sides[sideId], sideId, kind);
-    const battle = createBattle(params);
-    loadInputs(battle, inputs);
-    /** @type {number[]} */
-    const hashes = [];
-    this.jobs.add({
-      id: key, battle,
-      onStep: (b) => recordHash(b, hashes),
-      onDone: (b) => {
-        const desync = this.desyncReport(key, reports, b.result.checksum, hashes);
-        this.db.set(PATHS.verdict(this.code, key), {
-          ok: Object.keys(desync).length === 0, stars: b.result.stars, percent: b.result.percent, ticks: b.result.ticksUsed,
-          checksum: b.result.checksum, desync,
-        }).catch(() => {});
-        this.submit(sideId, kind, b.result);
-      },
-    });
+  /** Alle Spieler einer Seite getrennt → Host rechnet selbst (host-verify.js). */
+  checkAllDropped() {
+    checkAllDropped(this);
   }
 
   /**
-   * Prüfsummen vergleichen und Abweichungen festhalten.
-   * @param {string} key @param {Record<string, any>} reports @param {number} checksum Host
-   * @param {number[]} hashes Host
-   * @returns {Record<string, number>} uid → Tick, ab dem abgewichen (-1 = unbekannt)
+   * Gemeldete Ergebnisse nachrechnen (host-verify.js).
+   * @param {string} key @param {number} sideId @param {'lager' | 'festung' | 'pvp'} kind
+   * @param {Record<string, any>} reports
    */
-  desyncReport(key, reports, checksum, hashes) {
-    /** @type {Record<string, number>} */
-    const out = {};
-    const sums = Object.values(reports).map((r) => r.checksum);
-    if (sums.length > 1 && sums.some((x) => x !== sums[0])) this.log(`${key}: Partner melden verschiedene Prüfsummen (${sums.join(' / ')})`);
-    for (const [uid, rep] of Object.entries(reports)) {
-      if (rep.checksum === checksum) continue;
-      const d = firstDesync(decodeHashes(rep), hashes);
-      out[uid] = d ? d.from : -1;
-      this.log(`Desync ${key}: Spieler ${this.seats[uid]?.playerId ?? uid} Prüfsumme ${rep.checksum} ≠ Host ${checksum}`
-        + (d ? `, auseinander zwischen Tick ${d.from} und ${d.to}` : ', Tick nicht ermittelbar') + ' – es gilt das Host-Ergebnis');
-    }
-    return out;
+  verify(key, sideId, kind, reports) {
+    return verifyBattle(this, key, sideId, kind, reports);
   }
 
   /** @param {number} sideId @param {string} kind @param {any} result */
@@ -342,6 +346,18 @@ export class NetMatchHost {
     if (this.dirty.pub) out.public = encodePublic(this.match, this.startAt);
     for (const s of this.dirty.sides) out[`sides/${s}`] = encodeSide(this.match.sides[s], this.acksOf(s));
     this.dirty = { pub: false, sides: new Set() };
-    this.db.update(PATHS.match(this.code), out).catch((err) => this.log(`Schreiben fehlgeschlagen: ${err}`));
+    /** @type {Record<string, any>} */
+    const all = { hostState: this.encodeHostState() };
+    for (const [k, v] of Object.entries(out)) all[`match/${k}`] = v;
+    try {
+      this.db.update(PATHS.room(this.code), all).catch((err) => this.log(`Schreiben fehlgeschlagen: ${err}`, 'fehler'));
+    } catch (err) {
+      this.log(`Schreiben fehlgeschlagen: ${err}`, 'fehler');
+    }
+  }
+
+  /** Voller Zustand für einen neuen Host (inkl. geheimer Seiten und Snapshots). */
+  encodeHostState() {
+    return { state: JSON.stringify(this.match), startAt: this.startAt, acks: { ...this.acks }, snapAnte: this.snapAnte, at: this.db.serverTimestamp() };
   }
 }

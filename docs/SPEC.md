@@ -301,6 +301,36 @@ der Partner T − 4 gemeldet hat, sonst warten («Warte auf Partner …» nach
 Prüfsumme; der Host rechnet nach (sein Ergebnis gilt) und schreibt bei
 Abweichung einen Desync-Bericht mit dem Tick-Bereich.
 
+Robustheit (Prompt 22, docs/NETZWERK.md):
+- **Abbruch erkennen:** onDisconnect oder kein Herzschlag (`players/{uid}/lastSeen`,
+  1×/s) seit über 3 s. Die anderen sehen «[Name] hat die Verbindung verloren –
+  warte bis 60 s» mit Countdown. Phasen-Timer laufen weiter.
+- **Im Kampf:** Was abgesetzt war, zählt. Der Host trägt
+  `battles/{key}/dropped/{uid}` = letzter Eintrag ein; ab dort ignorieren alle
+  dessen Befehle (deterministisch), der Partner wartet nicht mehr. Sind alle
+  Spieler eines Kampfs weg, rechnet der Host ihn mit den abgesetzten Truppen.
+- **Bauphase:** Das Dorf bleibt, wie es ist; bei Zeitablauf werden ungesetzte
+  Gebäude mit autoPlace gesetzt (für alle, nach Gebäude-ID).
+- **Rückkehr:** Raum-Code und uid liegen im Gerät; das Titelbild fragt «Match
+  läuft noch – zurück ins Spiel?». Ein laufender Kampf wird als Zuschauer
+  gezeigt, ab dem nächsten spielt man wieder mit.
+- **60 s weg:** 1vs1 → Match verloren; 2vs2 → der Partner spielt allein (sein
+  «Bereit» zählt nicht mehr), sind beide weg, verliert das Team.
+- **Host-Wechsel:** Der Host schreibt `meta/hostHeartbeat` jede Sekunde. Fehlt
+  er 5 s, übernimmt der verbundene Spieler mit der kleinsten uid (Transaktion
+  auf `meta`). Der Host schreibt nach jeder Änderung den vollen Zustand nach
+  `hostState/` (nur Host lesbar); Aktionen haben IDs, bestätigte werden nie
+  doppelt angewendet.
+- **Prüfungen:** Aktionen nur bekannte Typen und Felder, nur in Bauphasen;
+  Kampf-Befehle nur bekannte Truppen, eigene Spieler-Nummer, erlaubtes Feld;
+  Snapshots über validateVillage. Prüfsumme jedes Kampfs, Host rechnet nach.
+- **Version:** `meta.version` = Spielversion; andere Versionen dürfen nicht
+  beitreten («Bitte Spiel aktualisieren»).
+- **Aufräumen:** Der Host löscht den Raum 10 min nach Match-Ende; ältere Räume
+  (über 6 h) gibt die Regel frei, der nächste Host räumt seine alten auf.
+- **Fehler-Log** im Gerät (Desyncs, Ablehnungen, Verbindung), Entwicklermenü
+  «Log kopieren».
+
 ## 13 Balancing-Zielwerte
 
 Startarmee vs. Kobold-Lager A1: 60–80 % · PvP-Schnitt 40–60 % · 3 Sterne im

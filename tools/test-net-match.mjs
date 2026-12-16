@@ -45,6 +45,8 @@ async function run(s, ticks, actors) {
   for (let i = 0; i < ticks; i++) {
     s.clock.t += 100;
     s.host.tick();
+    s.cA.pulse(); // die Geräte sind da (Herzschlag, Prompt 22)
+    s.cB.pulse();
     for (const a of actors) a.tick();
     await flushAsync();
     if (s.host.match.phase === 'finished') return;

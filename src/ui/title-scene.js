@@ -3,6 +3,7 @@
  * «Einstellungen» und – nur im Entwicklermodus – «Sandbox».
  * Entwicklermodus: 5× schnell aufs Logo tippen (CONFIG.singlePlayer.devTaps).
  * Liegt ein gespeichertes Match vor, fragt der Titel «Match fortsetzen?».
+ * Läuft noch ein Online-Match (Prompt 22), fragt er «zurück ins Spiel?».
  */
 import { CONFIG } from '../config.js';
 import { THEME } from '../render/theme.js';
@@ -12,6 +13,7 @@ import { Dialog } from './panels/dialog.js';
 import { Toasts } from './toast.js';
 import { clearMatch, defaultStore, devMode, loadMatch, setDevMode } from './match-save.js';
 import { startSession } from './match-session.js';
+import { clearNetMatch, loadNetMatch } from './net-session.js';
 
 const SP = CONFIG.singlePlayer;
 
@@ -36,8 +38,22 @@ export class TitleScene {
     this.scenes.ticker = null;
     this.taps = [];
     this.dialog.close();
+    const net = loadNetMatch(this.store);
+    if (net) { this.askRejoin(net); return; }
     const saved = loadMatch(this.store);
     if (saved) this.askResume(saved);
+  }
+
+  /** @param {{ code: string }} net gemerkter Raum */
+  askRejoin(net) {
+    this.dialog.show({
+      title: 'Match läuft noch',
+      lines: [`Raum ${net.code} – zurück ins Spiel?`],
+      buttons: [
+        { label: 'Zurück ins Spiel', onPress: () => { this.dialog.close(); this.scenes.go('lobby', { rejoin: net.code }); } },
+        { label: 'Verlassen', fill: UI.redDark, onPress: () => { clearNetMatch(this.store); this.dialog.close(); } },
+      ],
+    });
   }
 
   /** @param {any} saved */

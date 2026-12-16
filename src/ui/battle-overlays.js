@@ -24,6 +24,18 @@ export function drawWaiting(ctx, view, now, text = 'Warte auf den Gegner') {
 }
 
 /**
+ * Band «Zuschauer» (Prompt 22: nach dem Wiederverbinden bzw. wenn man
+ * selbst als getrennt gilt).
+ * @param {CanvasRenderingContext2D} ctx @param {{width: number, height: number}} view
+ */
+export function drawSpectator(ctx, view) {
+  const w = Math.min(view.width - 24, 360);
+  const y = view.height - 74;
+  pixelPanel(ctx, (view.width - w) / 2, y, w, 22, UI.energyDark, UI.energy);
+  pixelText(ctx, 'Zuschauer – ab dem nächsten Kampf spielst du wieder mit', view.width / 2, y + 11, { size: 6, align: 'center' });
+}
+
+/**
  * «3, 2, 1, Los!».
  * @param {any} s Kampf-Szene @param {CanvasRenderingContext2D} ctx @param {{width: number, height: number}} view @param {number} now
  */

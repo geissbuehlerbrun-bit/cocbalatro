@@ -54,6 +54,11 @@ export function isExpired(meta, now) {
   return !meta || typeof meta.createdAt !== 'number' || meta.createdAt < now - ROOM_TTL_MS;
 }
 
+/** Match vorbei und Aufräumfrist (cleanupMinutes) um? @param {any} meta @param {number} now */
+export function isDone(meta, now) {
+  return meta?.state === 'finished' && typeof meta.finishedAt === 'number' && meta.finishedAt < now - NET.cleanupMinutes * 60000;
+}
+
 /** Plätze pro Team. @param {string} mode */
 export function seatsPerSide(mode) {
   return NET.seatsPerSide[/** @type {'1v1'} */ (mode)] ?? 1;
@@ -144,13 +149,14 @@ export async function createRoom(db, o, rand = Math.random) {
     const room = {
       meta: {
         hostId: db.uid, mode: o.mode, lives: o.lives, tutorial: o.tutorial, createdAt: now,
-        state: 'lobby', seed: Math.floor(rand() * 2147483647), version: NET.protocolVersion,
+        state: 'lobby', seed: Math.floor(rand() * 2147483647), version: NET.gameVersion,
       },
       players: { [db.uid]: { ...entry(db, o.name, { side: 0, slot: 0 }), lastSeen: now } },
     };
     // frei = gibt es nicht oder ist abgelaufen (einen besetzten Raum darf
-    // Firebase gar nicht lesen lassen: dann schlägt die Transaktion fehl)
-    const r = await db.transaction(PATHS.room(code), (cur) => (cur && !isExpired(cur.meta, now) ? undefined : room))
+    // Firebase gar nicht lesen lassen: dann schlägt die Transaktion fehl);
+    // ein beendeter Raum ist nach cleanupMinutes ebenfalls frei
+    const r = await db.transaction(PATHS.room(code), (cur) => (cur && !isExpired(cur.meta, now) && !isDone(cur.meta, now) ? undefined : room))
       .catch(() => ({ committed: false }));
     if (r.committed) return { ok: true, code };
   }
@@ -168,7 +174,7 @@ export async function joinRoom(db, code, name) {
   const meta = await db.get(PATHS.meta(c));
   if (!meta) return { ok: false, reason: 'Diesen Raum gibt es nicht.' };
   if (isExpired(meta, db.serverNow())) return { ok: false, reason: 'Dieser Raum ist abgelaufen.' };
-  if (meta.version !== NET.protocolVersion) return { ok: false, reason: 'Anderer Spielstand: bitte beide neu laden.' };
+  if (meta.version !== NET.gameVersion) return { ok: false, reason: 'Bitte Spiel aktualisieren.', update: true };
   const mine = PATHS.player(c, db.uid);
   // 1. Mitglied werden (ohne Team) – wer schon drin war, behält seinen Platz
   const before = await db.get(mine).catch(() => null);
@@ -260,6 +266,56 @@ export function watchRoom(db, code, cb) {
     db.onValue(PATHS.players(code), (v) => { cur.players = v; emit(); }),
   ];
   return () => { for (const s of stops) s(); };
+}
+
+/** @type {Map<string, ReturnType<typeof setTimeout>>} geplante Löschungen */
+const cleanups = new Map();
+
+/**
+ * Raum cleanupMinutes nach dem Match-Ende löschen (Prompt 22). Läuft weiter,
+ * auch wenn die Szene wechselt, solange die Seite offen ist.
+ * @param {import('./db.js').NetDb} db @param {string} code @param {number} finishedAt Server-Zeit
+ */
+export function cleanupLater(db, code, finishedAt) {
+  if (cleanups.has(code)) return;
+  const ms = Math.max(0, finishedAt + NET.cleanupMinutes * 60000 - db.serverNow());
+  const timer = setTimeout(() => {
+    cleanups.delete(code);
+    removeIfDone(db, code).catch(() => {});
+  }, ms);
+  /** @type {any} */ (timer).unref?.(); // Node-Tests nicht aufhalten
+  cleanups.set(code, timer);
+}
+
+/**
+ * Raum löschen, falls dieser Spieler Host ist und der Raum abgelaufen oder
+ * seit cleanupMinutes beendet ist.
+ * @param {import('./db.js').NetDb} db @param {string} code
+ * @returns {Promise<boolean>} gelöscht?
+ */
+export async function removeIfDone(db, code) {
+  const meta = await db.get(PATHS.meta(code)).catch(() => null);
+  if (!meta || meta.hostId !== db.uid) return false;
+  const now = db.serverNow();
+  if (!isDone(meta, now + 1000) && !isExpired(meta, now)) return false;
+  await db.remove(PATHS.room(code));
+  return true;
+}
+
+/**
+ * Alte eigene Räume aufräumen (beim Erstellen eines neuen Raums).
+ * @param {import('./db.js').NetDb} db @param {string[]} codes früher erstellte Räume
+ * @returns {Promise<string[]>} Codes, die noch nicht weg sind
+ */
+export async function cleanupRooms(db, codes) {
+  /** @type {string[]} */
+  const keep = [];
+  for (const code of codes) {
+    const meta = await db.get(PATHS.meta(code)).catch(() => null);
+    if (!meta || meta.hostId !== db.uid) continue; // weg oder inzwischen Host eines anderen
+    if (!(await removeIfDone(db, code).catch(() => false))) keep.push(code);
+  }
+  return keep;
 }
 
 /** Gespeicherter Spielername. @param {Storage | null} store */

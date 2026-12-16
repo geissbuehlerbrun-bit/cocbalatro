@@ -18,6 +18,7 @@
 import { CONFIG } from '../config.js';
 import { buildKoboldVillage, koboldLoot } from '../core/kobold.js';
 import { raidSeconds } from '../core/match-phases.js';
+import { validInput } from './validate.js';
 
 const MS_PER_TICK = 1000 / CONFIG.battle.ticksPerSecond;
 
@@ -168,16 +169,33 @@ export function encodeInput(i, uid) {
 
 /**
  * Eingaben aus Firebase (Objekt mit push-Schlüsseln) in Reihenfolge, ohne
- * Herzschläge (kind 'clock') und ohne Eingaben, die beim Partner zu spät
- * ankamen (skip: deren push-Schlüssel).
+ * Herzschläge (kind 'clock'), ohne Eingaben, die beim Partner zu spät
+ * ankamen (skip: deren push-Schlüssel), und (Prompt 22) ohne
+ *   - ungültige Einträge (validate.js),
+ *   - Befehle getrennter Spieler nach ihrem letzten Schlüssel (dropped),
+ *   - Befehle mit fremder Spieler-ID (playerOf: uid → playerId).
  * @param {Record<string, any> | null} raw
  * @param {Set<string> | Record<string, any> | null} [skip]
+ * @param {{dropped?: Record<string, {key: string}> | null, playerOf?: Record<string, number> | null}} [o]
  * @returns {import('../core/battle.js').BattleInput[]}
  */
-export function decodeInputs(raw, skip = null) {
+export function decodeInputs(raw, skip = null, o = {}) {
   const late = skip instanceof Set ? skip : new Set(Object.keys(skip ?? {}));
-  return Object.keys(raw ?? {}).sort().filter((k) => !late.has(k)).map((k) => decodeInput(/** @type {any} */ (raw)[k]))
+  const all = /** @type {Record<string, any>} */ (raw ?? {});
+  return Object.keys(all).sort().filter((k) => !late.has(k) && counts(k, all[k], o)).map((k) => decodeInput(all[k]))
     .filter((i) => i !== null);
+}
+
+/**
+ * Zählt dieser Eintrag (getrennt? fremde Spieler-ID)?
+ * @param {string} k @param {any} v
+ * @param {{dropped?: Record<string, {key: string}> | null, playerOf?: Record<string, number> | null}} o
+ */
+export function counts(k, v, o) {
+  const drop = o.dropped?.[v?.uid];
+  if (drop && k > String(drop.key ?? '')) return false;
+  if (o.playerOf && o.playerOf[v?.uid] !== v?.playerId) return false;
+  return true;
 }
 
 /**
@@ -186,11 +204,28 @@ export function decodeInputs(raw, skip = null) {
  * @returns {import('../core/battle.js').BattleInput | null}
  */
 export function decodeInput(v) {
-  if (!v || (v.kind !== 'deploy' && v.kind !== 'surrender')) return null;
+  if (!validInput(v)) return null;
   /** @type {any} */
   const i = { kind: v.kind, playerId: v.playerId, seq: v.seq, tick: v.tick, execTick: v.execTick };
   if (v.kind === 'deploy') Object.assign(i, { type: v.type, cellX: v.cellX, cellY: v.cellY });
   return i;
+}
+
+/**
+ * Letzter Eintrag (Schlüssel und Tick) eines Spielers in einer Eingabe-Liste
+ * (für battles/{key}/dropped).
+ * @param {Record<string, any> | null} raw @param {string} uid
+ * @returns {{key: string, tick: number}}
+ */
+export function lastEntryOf(raw, uid) {
+  let key = '';
+  let tick = 0;
+  for (const [k, v] of Object.entries(raw ?? {})) {
+    if (v?.uid !== uid || k <= key) continue;
+    key = k;
+    tick = Number.isInteger(v.tick) ? v.tick : tick;
+  }
+  return { key, tick };
 }
 
 /** Herzschlag für dieselbe Liste wie die Eingaben. @param {number} tick @param {number} playerId @param {string} uid */

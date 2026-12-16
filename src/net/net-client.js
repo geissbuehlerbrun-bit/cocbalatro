@@ -14,8 +14,11 @@
 import { applyAction, setReady } from '../core/match.js';
 import { PATHS } from './db.js';
 import {
-  battleKey, decodeInputs, decodeState, encodeInput, encodeResult, playerIdFor, tickAt, viewMatch,
+  battleKey, decodeInputs, decodeState, encodeInput, encodeResult, lastEntryOf, playerIdFor, tickAt, viewMatch,
 } from './match-sync.js';
+import { Pulse } from './presence.js';
+import { invalidSnapshot } from './validate.js';
+import { NETLOG } from './net-log.js';
 
 export class NetMatchClient {
   /**
@@ -49,6 +52,13 @@ export class NetMatchClient {
     this.slot = seat.slot;
     /** @type {Set<string>} schon gemeldete Ablehnungen */
     this.rejected = new Set();
+    /** Prompt 22: Herzschlag (players/{uid}/lastSeen) */
+    this.heart = new Pulse(db, code);
+  }
+
+  /** Herzschlag dieses Geräts (aus dem Logik-Tick). */
+  pulse() {
+    this.heart.tick();
   }
 
   /** Listener anmelden. */
@@ -72,6 +82,7 @@ export class NetMatchClient {
       this.rejected.add(key);
       this.pending = this.pending.filter((p) => p.key !== key);
       this.cached = null;
+      NETLOG.add('abgelehnt', String(v.reason ?? 'Abgelehnt.'));
       this.onReject(v.reason ?? 'Abgelehnt.');
     }));
     return this;
@@ -169,7 +180,31 @@ export class NetMatchClient {
    * @param {number} ante @param {number} side
    */
   async snapshot(ante, side) {
-    return decodeState(await this.db.get(PATHS.snapshot(this.code, ante, side)));
+    const s = decodeState(await this.db.get(PATHS.snapshot(this.code, ante, side)));
+    if (!s) return null;
+    const bad = invalidSnapshot(s); // Prompt 22: nur gültige Dörfer
+    if (bad) {
+      NETLOG.add('fehler', `Snapshot Ante ${ante} Seite ${side} ungültig: ${bad}`);
+      throw new Error(`Snapshot ungültig: ${bad}`);
+    }
+    return s;
+  }
+
+  /**
+   * Sich selbst als getrennt eintragen (nach dem Wiederverbinden mitten im
+   * Kampf): ab dem letzten eigenen Eintrag zählt nichts mehr, man schaut zu.
+   * @param {string} key
+   */
+  async dropSelf(key) {
+    const path = `${PATHS.dropped(this.code, key)}/${this.uid}`;
+    const raw = await this.db.get(PATHS.inputs(this.code, key)).catch(() => null);
+    const last = lastEntryOf(raw, this.uid);
+    await this.db.transaction(path, (cur) => (cur ? undefined : last));
+  }
+
+  /** Bin ich in diesem Kampf getrennt eingetragen? @param {string} key */
+  async droppedIn(key) {
+    return Boolean(await this.db.get(`${PATHS.dropped(this.code, key)}/${this.uid}`).catch(() => null));
   }
 
   /**
@@ -195,10 +230,6 @@ export class NetMatchClient {
       .map(([uid, p]) => ({ uid, playerId: playerIdFor(p.side, p.slot ?? 0), name: String(p.name ?? 'Partner'), slot: p.slot ?? 0 }));
   }
 
-  /** Ist ein Spieler getrennt? @param {string} uid */
-  isGone(uid) {
-    return this.players[uid]?.connected === false;
-  }
 
   /** Schlüssel des eigenen Kampfs in der laufenden Phase. @param {string} kind */
   myBattleKey(kind) {
@@ -207,7 +238,8 @@ export class NetMatchClient {
 
   /** Eingaben eines Kampfs (z. B. Angriff des Gegners fürs Replay), ohne zu späte. @param {string} key */
   async inputs(key) {
-    const [raw, late] = await Promise.all([this.db.get(PATHS.inputs(this.code, key)), this.db.get(PATHS.late(this.code, key))]);
-    return decodeInputs(raw, late);
+    const [raw, late, dropped] = await Promise.all([this.db.get(PATHS.inputs(this.code, key)),
+      this.db.get(PATHS.late(this.code, key)), this.db.get(PATHS.dropped(this.code, key))]);
+    return decodeInputs(raw, late, { dropped });
   }
 }

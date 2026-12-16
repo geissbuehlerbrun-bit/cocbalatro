@@ -31,6 +31,9 @@ export class SceneManager {
     this.ticker = null;
     /** @type {import('./tutorial.js').TutorialOverlay | null} liegt über jeder Szene */
     this.overlay = null;
+    /** @type {{render: (ctx: CanvasRenderingContext2D, view: any) => void, pointer: (e: any) => boolean} | null}
+     *  Netz-Match: Verbindungs-Banner und Netz-Test (Prompt 22) */
+    this.net = null;
   }
 
   /**
@@ -69,6 +72,7 @@ export class SceneManager {
   render(ctx, alpha) {
     this.current?.render?.(ctx, alpha);
     this.overlay?.render(ctx, this.view);
+    this.net?.render(ctx, this.view);
   }
 
   /**
@@ -81,6 +85,7 @@ export class SceneManager {
 
   /** @param {import('./pointer.js').GamePointerEvent} event */
   pointer(event) {
+    if (this.net?.pointer(event)) return;
     if (this.overlay?.pointer(event)) return;
     this.current?.onPointer?.(event);
   }

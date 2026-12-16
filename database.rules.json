@@ -5,11 +5,11 @@
     "rooms": {
       "$code": {
         ".validate": "$code.matches(/^[ABCDEFGHJKLMNPQRSTUVWXYZ]{4}$/)",
-        ".read": "auth != null && (!data.exists() || data.child('meta/createdAt').val() < now - 21600000)",
-        ".write": "auth != null && (!data.exists() || data.child('meta/createdAt').val() < now - 21600000) && newData.child('meta/hostId').val() === auth.uid && newData.child('meta/createdAt').val() > now - 60000 && newData.child('players/' + auth.uid).exists()",
+        ".read": "auth != null && (!data.exists() || data.child('meta/createdAt').val() < now - 21600000 || (data.child('meta/state').val() === 'finished' && data.child('meta/finishedAt').val() < now - 600000))",
+        ".write": "auth != null && (((!data.exists() || data.child('meta/createdAt').val() < now - 21600000 || (data.child('meta/state').val() === 'finished' && data.child('meta/finishedAt').val() < now - 600000)) && newData.child('meta/hostId').val() === auth.uid && newData.child('meta/createdAt').val() > now - 60000 && newData.child('players/' + auth.uid).exists()) || (!newData.exists() && (data.child('meta/createdAt').val() < now - 21600000 || (data.child('meta/hostId').val() === auth.uid && data.child('meta/state').val() === 'finished'))))",
         "meta": {
           ".read": "auth != null",
-          ".write": "auth != null && data.exists() && root.child('rooms/' + $code).child('meta/createdAt').val() > now - 21600000 && (data.child('hostId').val() === auth.uid || (root.child('rooms/' + $code).child('players/' + auth.uid).exists() && root.child('rooms/' + $code).child('players/' + data.child('hostId').val() + '/connected').val() === false && newData.child('hostId').val() === auth.uid))",
+          ".write": "auth != null && data.exists() && root.child('rooms/' + $code).child('meta/createdAt').val() > now - 21600000 && (data.child('hostId').val() === auth.uid || (root.child('rooms/' + $code).child('players/' + auth.uid).exists() && newData.child('hostId').val() === auth.uid && (root.child('rooms/' + $code).child('players/' + data.child('hostId').val() + '/connected').val() === false || !data.child('hostHeartbeat').exists() || data.child('hostHeartbeat').val() < now - 5000) && newData.child('seed').val() === data.child('seed').val() && newData.child('mode').val() === data.child('mode').val() && newData.child('createdAt').val() === data.child('createdAt').val()))",
           ".validate": "newData.hasChildren(['hostId', 'mode', 'lives', 'tutorial', 'createdAt', 'state', 'seed', 'version'])",
           "mode": {
             ".validate": "newData.val() === '1v1' || newData.val() === '2v2'"
@@ -33,7 +33,13 @@
             ".validate": "newData.isNumber()"
           },
           "version": {
-            ".validate": "newData.isNumber()"
+            ".validate": "newData.isString()"
+          },
+          "hostHeartbeat": {
+            ".validate": "newData.isNumber() && newData.val() <= now + 60000"
+          },
+          "finishedAt": {
+            ".validate": "newData.isNumber() && newData.val() <= now + 60000"
           },
           "$other": {
             ".validate": false
@@ -69,6 +75,10 @@
               ".validate": false
             }
           }
+        },
+        "hostState": {
+          ".read": "auth != null && root.child('rooms/' + $code).child('meta/hostId').val() === auth.uid && root.child('rooms/' + $code).child('meta/createdAt').val() > now - 21600000",
+          ".write": "auth != null && root.child('rooms/' + $code).child('meta/hostId').val() === auth.uid && root.child('rooms/' + $code).child('meta/createdAt').val() > now - 21600000"
         },
         "match": {
           ".write": "auth != null && root.child('rooms/' + $code).child('meta/hostId').val() === auth.uid && root.child('rooms/' + $code).child('meta/createdAt').val() > now - 21600000",
@@ -129,6 +139,12 @@
             },
             "verdict": {
               ".write": "auth != null && root.child('rooms/' + $code).child('meta/hostId').val() === auth.uid && root.child('rooms/' + $code).child('meta/createdAt').val() > now - 21600000"
+            },
+            "dropped": {
+              "$uid": {
+                ".write": "auth != null && root.child('rooms/' + $code).child('players/' + auth.uid).exists() && root.child('rooms/' + $code).child('meta/createdAt').val() > now - 21600000 && !data.exists() && (root.child('rooms/' + $code).child('meta/hostId').val() === auth.uid || ($uid === auth.uid && $battleKey.endsWith('_' + root.child('rooms/' + $code).child('players/' + auth.uid + '/side').val())))",
+                ".validate": "newData.hasChildren(['key', 'tick']) && newData.child('key').isString() && newData.child('tick').isNumber()"
+              }
             }
           }
         },

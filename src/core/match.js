@@ -19,8 +19,10 @@ import {
 import { fillMissingPvp, fillMissingRaids, reject } from './match-results.js';
 import { tutorialPlaceCannon, tutorialTrain, tutorialUpgradeCannon } from './match-tutorial.js';
 import { arrange, createStartVillage, move, placeNew, upgrade, upgradeAllWalls } from './village.js';
+import { absentPlayers, placeLeftovers } from './match-net.js';
 
 export { submitRaidResult, submitPvpResult, pvpLoser, matchWinner } from './match-results.js';
+export { forfeit, markAbsent, sideGone, absentPlayers } from './match-net.js';
 export { PHASE_ORDER, rollKoboldLayouts, sideOfPlayer, ticksFor, phaseSeconds };
 
 /** @typedef {import('./match-phases.js').Match} Match */
@@ -96,7 +98,8 @@ export function createMatch({ seed, mode = '1v1', lives = CONFIG.match.lives.def
  * @param {Match} m
  */
 function everyoneReady(m) {
-  return m.sides.every((s) => readyAllowed(m, s).ok && s.players.every((p) => s.ready[String(p)]));
+  const absent = absentPlayers(m);
+  return m.sides.every((s) => readyAllowed(m, s).ok && s.players.every((p) => s.ready[String(p)] || absent.includes(p)));
 }
 
 /**
@@ -125,7 +128,11 @@ function stepPhase(m, events) {
     case 'buildB': {
       const next = m.phase === 'buildA' ? 'raidFestung' : 'lock';
       if (everyoneReady(m)) { enterPhase(m, next, now, events); return true; }
-      if (now >= end) { enterPhase(m, next, end, events); return true; }
+      if (now >= end) {
+        placeLeftovers(m, events); // Zeit um: Inventar automatisch setzen (Prompt 22)
+        enterPhase(m, next, end, events);
+        return true;
+      }
       return false;
     }
     case 'lock':

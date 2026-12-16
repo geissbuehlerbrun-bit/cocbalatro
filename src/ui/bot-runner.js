@@ -5,12 +5,15 @@
  * Läuft in einem eigenen Worker (bot-worker.js) oder, wo das nicht geht,
  * im Hauptprogramm. Schnittstelle wie FakePlayers sie braucht:
  * uid, join, toggle, leave.
+ * Prompt 22: Ein Bot kann auch Host werden (NetWatch übernimmt, wenn der
+ * Host verschwindet) und tickt den Host dann selbst.
  */
 import { CONFIG } from '../config.js';
 import { PATHS } from '../net/db.js';
 import { joinRoom, keepPresence, leaveRoom } from '../net/room.js';
 import { NetMatchClient } from '../net/net-client.js';
 import { NetBot } from './net-bot.js';
+import { NetWatch } from './net-watch.js';
 
 const TICK_MS = 1000 / CONFIG.battle.ticksPerSecond;
 
@@ -27,6 +30,10 @@ export class BotRunner {
     this.online = true;
     /** @type {NetBot | null} */
     this.bot = null;
+    /** @type {import('../net/net-match.js').NetMatchHost | null} übernommener Host */
+    this.host = null;
+    /** @type {NetWatch | null} */
+    this.watch = null;
     /** @type {ReturnType<typeof setInterval> | null} */
     this.timer = null;
     /** @type {Array<() => void>} */
@@ -60,10 +67,15 @@ export class BotRunner {
     const client = new NetMatchClient(this.db, this.code, seat).listen();
     client.players = players;
     this.bot = new NetBot(client);
+    this.watch = new NetWatch({
+      client, getHost: () => this.host, setHost: (h) => { this.host = h; }, hostLog: (m) => this.log(`Host: ${m}`),
+    });
     let logged = 0;
     this.timer = setInterval(() => {
       const bot = /** @type {NetBot} */ (this.bot);
       try {
+        this.watch?.tick();
+        this.host?.tick();
         bot.tick();
       } catch (err) {
         this.log(`Fehler: ${err}`);
@@ -85,6 +97,10 @@ export class BotRunner {
     this.timer = null;
     this.bot?.stop();
     this.bot = null;
+    this.watch?.stop();
+    this.watch = null;
+    this.host?.stop();
+    this.host = null;
     for (const s of this.stops) s();
     this.stops = [];
     if (!this.online) this.toggle();

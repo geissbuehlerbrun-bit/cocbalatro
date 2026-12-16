@@ -178,7 +178,12 @@ function processInputs(battle) {
       continue;
     }
     const type = /** @type {string} */ (input.type);
-    if (!(battle.reserve[type] > 0)) {
+    // Prompt 22: auch beim Ausführen prüfen (Replays von fremden Geräten)
+    if (!canDeployAt(battle, /** @type {number} */ (input.cellX), /** @type {number} */ (input.cellY))) {
+      emit(battle, { t: 'deployRejected', ...input, reason: 'Hier darf nicht abgesetzt werden.' });
+      continue;
+    }
+    if (!Object.hasOwn(battle.reserve, type) || !(battle.reserve[type] > 0)) {
       emit(battle, { t: 'deployRejected', ...input, reason: 'Keine Truppen dieser Art mehr.' });
       continue;
     }
