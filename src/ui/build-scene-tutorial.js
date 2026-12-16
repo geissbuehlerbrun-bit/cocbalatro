@@ -127,9 +127,9 @@ export function armySink(s) {
     apply: (a) => {
       const step = tutorialStep(s.host.match, s.host.side);
       if (step === 3 && a.type === 'train' && a.troop === nextFreeTroop() && (a.count ?? 1) === 1) {
-        return s.host.apply({ type: 'tutorialTrain' });
+        return s.sink.apply({ type: 'tutorialTrain' });
       }
-      return s.host.apply(a);
+      return s.sink.apply(a);
     },
     /** @param {boolean} r */
     setReady: (r) => s.host.setReady(r),

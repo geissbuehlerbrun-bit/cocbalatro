@@ -10,7 +10,7 @@ import { pixelText } from './pixel-font.js';
 import { PixelButton, UI, drawBrokenHeart, drawHeart, drawResource, drawStar, minTouch, pixelPanel } from './pixel-ui.js';
 
 const UIC = CONFIG.battleUi;
-const STARS_AT = 350;
+export const STARS_AT = 350;
 
 /**
  * @typedef {object} CardScore

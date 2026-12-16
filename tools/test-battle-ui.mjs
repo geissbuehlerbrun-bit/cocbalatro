@@ -17,6 +17,7 @@ import { DeployController } from '../src/ui/battle-deploy.js';
 import { BattleHud } from '../src/ui/battle-hud.js';
 import { minTouch } from '../src/ui/pixel-ui.js';
 import { botOpponentBattle } from '../src/ui/battle-launch.js';
+import { UI_EVENTS } from '../src/ui/ui-events.js';
 
 console.log('src/ui Kampf-Szene – Tests');
 
@@ -86,7 +87,7 @@ test('Tipp = 1 Truppe; Tipp in die rote Zone: nichts, Aufblinken, Vibration', ()
   const { d, sent } = controller(b, cam);
   /** @type {number[]} */
   const buzz = [];
-  Object.defineProperty(globalThis.navigator, 'vibrate', { value: (/** @type {number} */ ms) => buzz.push(ms), configurable: true });
+  UI_EVENTS.vibrate = (/** @type {any} */ ms) => { buzz.push(ms); }; // im Spiel: Vibration (abschaltbar)
   d.handle(ev('down', at(cam, 1, 15)), 0);
   d.handle(ev('up', at(cam, 1, 15)), 80);
   assertEqual(sent.length, 1, 'ein Befehl');

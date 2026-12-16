@@ -10,6 +10,7 @@
 import { CONFIG } from '../config.js';
 import { FIELD_SIZE } from '../core/grid.js';
 import { screenToWorld } from '../render/iso.js';
+import { UI_EVENTS } from './ui-events.js';
 
 const UIC = CONFIG.battleUi;
 
@@ -143,9 +144,9 @@ export class DeployController {
   reject(tap) {
     const now = performance.now();
     this.flashUntil = now + UIC.redFlashMs;
-    if (tap && now - this.lastVibrate > UIC.redFlashMs && typeof navigator !== 'undefined' && navigator.vibrate) {
+    if (tap && now - this.lastVibrate > UIC.redFlashMs) {
       this.lastVibrate = now;
-      navigator.vibrate(UIC.vibrateMs);
+      UI_EVENTS.vibrate(UIC.vibrateMs);
     }
   }
 

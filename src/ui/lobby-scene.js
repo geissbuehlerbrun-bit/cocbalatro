@@ -27,6 +27,7 @@ import {
   cleanupRooms, createRoom, joinRoom, keepPresence, leaveRoom, loadName, normalizeCode, saveName, startRoom, switchSide,
   watchRoom,
 } from '../net/room.js';
+import { music } from './scene-audio.js';
 
 const HOSTED = 'koboldRaid.hostedRooms';
 
@@ -121,6 +122,7 @@ export class LobbyScene {
     this.scenes.ticker = null;
     this.listenKeys(true);
     this.rejoin = params.rejoin ?? '';
+    if (!this.session) music('titel');
     if (this.room) return;
     this.state = 'connecting';
     try {

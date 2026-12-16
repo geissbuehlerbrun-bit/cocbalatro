@@ -62,7 +62,7 @@ npm run bots      # Bot-Test: 1000 Matches Round-Robin → docs/balance-report.m
 | `src/render/fx` | Geschosse, Partikel (max. 400), Explosionen, Portal, Federfalle; liest nur `battle.events` |
 | `src/ui` | Bedienung und Szenen; `battle-scene.js` = echte Kampf-Szene (Countdown, Truppenleiste, Absetzen über `inputSink`, Ergebnis-Karte, Replay); `build-scene.js` = Bauphase (Shop, Upgrade, Verschieben, Armee, Forschung, Layouts, «Bereit»; Änderungen nur über `actionSink.apply`), Unter-Panels in `src/ui/panels/` |
 | `src/net` | Mehrspieler-Unterbau: Firebase (Realtime Database), Offline-Nachbau, Räume, Fake-Spieler (`?fake=3`, je ein Worker), Netz-Match 1vs1 und 2vs2 mit Host-Autorität (`net-match.js`, `net-client.js`), Lockstep (`lockstep.js`), Team-Sperren/Chat/Pings (`team.js`); Einrichtung in `docs/FIREBASE.md`, Ablauf in `docs/NETZWERK.md` |
-| `src/audio` | Sound |
+| `src/audio` | Ton, alles per Web Audio synthetisiert: `engine.js` (Entsperren, Kanäle, 16 Stimmen, Stereo), `sfx.js`/`sfx-battle.js` (28 Effekte), `music.js`/`tracks.js` (Dorf, Raid, Blutmond, Titel), `battle-sound.js` (battle.events → Sound), `haptics.js`; Sandbox → «Sound-Test» |
 | `data` | Layouts |
 | `assets/fonts` | Pixel-Schrift «Press Start 2P» (lokal eingebunden) |
 | `LICENSES` | Lizenzen fremder Dateien (SIL OFL 1.1 für die Schrift) |

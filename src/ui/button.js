@@ -3,6 +3,7 @@
  * Finger auf dem Knopf gedrückt und losgelassen wurde (kein Hover nötig).
  */
 import { drawPanel, THEME } from '../render/theme.js';
+import { UI_EVENTS } from './ui-events.js';
 
 export class Button {
   /**
@@ -54,7 +55,7 @@ export class Button {
     if (e.id !== this.pressedBy) return false;
     if (e.type === 'up') {
       this.pressedBy = null;
-      if (this.contains(e.x, e.y)) this.onPress();
+      if (this.contains(e.x, e.y)) { UI_EVENTS.press(); this.onPress(); }
       return true;
     }
     if (e.type === 'cancel') this.pressedBy = null;

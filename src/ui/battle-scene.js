@@ -24,6 +24,7 @@ import { loadPixelFont, pixelText } from './pixel-font.js';
 import { battleTarget } from './battle-tutorial.js';
 import { drawConfirm, drawCountdown, drawSpectator, drawWaiting, resultInfoOf } from './battle-overlays.js';
 import { PingMenu } from './battle-coop.js';
+import { BattleAudio } from './scene-audio.js';
 
 const UIC = CONFIG.battleUi;
 const TPS = CONFIG.battle.ticksPerSecond;
@@ -57,6 +58,7 @@ export class BattleScene {
     this.scenes = scenes;
     this.renderer = new SceneRenderer(7);
     this.renderer.fx.options = SETTINGS;
+    this.audio = new BattleAudio();
     this.renderer.camera.onTap = () => {};
     this.renderer.camera.onLongPress = (px, py) => {
       if (!this.pingMenu?.openAt(px, py, this.renderer.camera)) this.renderer.showInfoAt(px, py);
@@ -114,6 +116,7 @@ export class BattleScene {
     this.deploy.cancel();
     this.card.hide();
     for (const b of this.allButtons()) b.pressedBy = null;
+    this.audio.enter(setup);
   }
 
   exit() {
@@ -287,6 +290,7 @@ export class BattleScene {
     const replay = this.phase === 'replay';
     const opp = replay && this.replayOf?.opponent;
     const showZone = this.canAct() && (this.deploy.fingerOnField || this.deploy.flash(now) > 0);
+    this.audio.update(this, now);
     this.renderer.renderBattle(ctx, this.battle, this.prev, this.phase === 'fight' || replay ? alpha : 1, {
       redZone: showZone, redFlash: this.deploy.flash(now),
       attacker: opp ? (this.setup.color === 'rot' ? 'blau' : 'rot') : (this.setup.color ?? 'blau'), players: opp ? undefined : this.setup.coop?.players,

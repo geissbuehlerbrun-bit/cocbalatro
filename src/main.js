@@ -24,6 +24,8 @@ import { SettingsScene } from './ui/settings-scene.js';
 import { LobbyScene } from './ui/lobby-scene.js';
 import { TutorialOverlay } from './ui/tutorial.js';
 import { defaultStore } from './ui/match-save.js';
+import { wireAudio } from './ui/scene-audio.js';
+import { SoundTestScene } from './ui/sound-test-scene.js';
 
 const TICK_MS = 1000 / CONFIG.battle.ticksPerSecond;
 
@@ -38,6 +40,7 @@ function boot() {
   scenes.view = canvasView.view;
   canvasView.resizeListeners.push((view) => { scenes.view = view; });
 
+  wireAudio({ pointerTarget: canvas }); // Ton erst nach der ersten Berührung (Handy-Regel)
   attachPointerInput(canvas, (cx, cy) => canvasView.toGame(cx, cy), (e) => scenes.pointer(e));
   // Mausrad-Zoom für Desktop-Tests (Iso-Ansicht)
   canvas.addEventListener('wheel', (e) => {
@@ -59,6 +62,7 @@ function boot() {
   scenes.add('match-end', new MatchEndScene(scenes));
   scenes.add('settings', new SettingsScene(scenes));
   scenes.add('lobby', new LobbyScene(scenes));
+  scenes.add('sound-test', new SoundTestScene(scenes));
   scenes.overlay = new TutorialOverlay(scenes, defaultStore());
   scenes.go('title');
   // Für automatische Browser-Tests (tools/, Playwright): Szenen von aussen lesbar

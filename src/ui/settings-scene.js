@@ -1,8 +1,11 @@
 /**
- * Einstellungen: Bildschirmwackeln und Schadenszahlen (settings.js),
- * Anzeige des Entwicklermodus, dort auch der künstliche Netz-Lag (0/150/400 ms)
- * und «Log kopieren» (Netz-Fehler-Log, Prompt 22).
- * Nur Darstellung bzw. Testwerkzeug, nie Spiellogik.
+ * Einstellungen in zwei Spalten:
+ *   - Bild und Bedienung: Bildschirmwackeln, Schadenszahlen (settings.js),
+ *     Vibration (Prompt 23); im Entwicklermodus zusätzlich der künstliche
+ *     Netz-Lag (0/150/400 ms) und «Log kopieren» (Prompt 22)
+ *   - Ton (Prompt 23): Ton aus, Lautstärke Musik / Effekte / UI (Tippen
+ *     schaltet 0–25–50–75–100 % weiter), gespeichert im Browser
+ * Nur Darstellung, Ton bzw. Testwerkzeug, nie Spiellogik.
  */
 import { THEME } from '../render/theme.js';
 import { pixelText } from './pixel-font.js';
@@ -11,21 +14,32 @@ import { SETTINGS, toggleSetting } from './settings.js';
 import { defaultStore, devMode, setDevMode } from './match-save.js';
 import { LAG, cycleLag } from '../net/lag.js';
 import { NETLOG, copyText } from '../net/net-log.js';
+import { AUDIO } from '../audio/engine.js';
+import { playSfx } from '../audio/sfx.js';
+import { vibrate } from '../audio/haptics.js';
 
-const ROWS = /** @type {const} */ ([
-  { key: 'shake', label: 'Bildschirmwackeln', hint: 'bei grossen Explosionen' },
-  { key: 'numbers', label: 'Schadenszahlen', hint: 'Zahlen über getroffenen Zielen' },
-]);
+/** @typedef {{b: PixelButton, on: boolean, label: string, hint: string, text?: string}} Row */
+
+const ON = { fill: UI.green, light: '#8fe39a' };
+const OFF = { fill: '#4a4038', light: '#6a6058' };
 
 export class SettingsScene {
   /** @param {import('./scenes.js').SceneManager} scenes */
   constructor(scenes) {
     this.scenes = scenes;
     this.store = defaultStore();
-    this.toggles = ROWS.map((r) => new PixelButton('', () => toggleSetting(r.key)));
+    this.shake = new PixelButton('', () => toggleSetting('shake'));
+    this.numbers = new PixelButton('', () => toggleSetting('numbers'));
+    this.haptics = new PixelButton('', () => { if (AUDIO.toggleHaptics()) vibrate(40); });
     this.devButton = new PixelButton('', () => setDevMode(this.store, !devMode(this.store)));
     this.lagButton = new PixelButton('', () => cycleLag());
     this.logButton = new PixelButton('', () => this.copyLog());
+    this.mute = new PixelButton('', () => AUDIO.toggleMute());
+    this.vol = {
+      music: new PixelButton('', () => AUDIO.cycleVolume('music')),
+      sfx: new PixelButton('', () => { AUDIO.cycleVolume('sfx'); playSfx('cannon', { key: 'vol-sfx' }); }),
+      ui: new PixelButton('', () => { AUDIO.cycleVolume('ui'); playSfx('buy', { key: 'vol-ui' }); }),
+    };
     this.logInfo = '';
     this.backButton = new PixelButton('Zurück', () => scenes.go('title'), { fill: '#5a4a3a', light: '#9a8a7a' });
     this.resetButton = new PixelButton('Tutorial-Hinweise zurücksetzen', () => {
@@ -41,10 +55,42 @@ export class SettingsScene {
     this.logInfo = ok ? `${NETLOG.entries.length} Einträge kopiert` : 'Kopieren nicht möglich';
   }
 
+  /** Zeilen der linken Spalte. @returns {Row[]} */
+  leftRows() {
+    /** @type {Row[]} */
+    const rows = [
+      { b: this.shake, on: SETTINGS.shake, label: 'Bildschirmwackeln', hint: 'bei grossen Explosionen' },
+      { b: this.numbers, on: SETTINGS.numbers, label: 'Schadenszahlen', hint: 'Zahlen über getroffenen Zielen' },
+      { b: this.haptics, on: AUDIO.settings.haptics, label: 'Vibration', hint: 'Fehler, Leben weg, grosse Explosion' },
+    ];
+    if (devMode(this.store)) {
+      const c = NETLOG.counts();
+      rows.push(
+        { b: this.devButton, on: true, label: 'Entwicklermodus', hint: '5x aufs Logo tippen' },
+        { b: this.lagButton, on: LAG.ms > 0, label: 'Netz-Lag', hint: 'Verzögerung (Test)', text: `${LAG.ms} ms` },
+        { b: this.logButton, on: true, label: 'Netz-Log', text: 'Log kopieren',
+          hint: this.logInfo || `Desync ${c.desync ?? 0}, abgel. ${c.abgelehnt ?? 0}, Verb. ${c.verbindung ?? 0}` },
+      );
+    }
+    return rows;
+  }
+
+  /** Zeilen der Ton-Spalte. @returns {Row[]} */
+  soundRows() {
+    const s = AUDIO.settings;
+    const pct = (/** @type {number} */ v) => `${Math.round(v * 100)} %`;
+    return [
+      { b: this.mute, on: !s.muted, label: 'Ton', hint: s.muted ? 'alles stumm' : 'Musik und Effekte', text: s.muted ? 'Aus' : 'An' },
+      { b: this.vol.music, on: s.music > 0, label: 'Musik', hint: 'Dorf, Raid, Blutmond', text: pct(s.music) },
+      { b: this.vol.sfx, on: s.sfx > 0, label: 'Effekte', hint: 'Kampf-Geräusche', text: pct(s.sfx) },
+      { b: this.vol.ui, on: s.ui > 0, label: 'Bedienung', hint: 'Tippen, Kaufen, Sterne', text: pct(s.ui) },
+    ];
+  }
+
   /** @param {import('./pointer.js').GamePointerEvent} e */
   onPointer(e) {
-    for (const b of [...this.toggles, this.resetButton, this.backButton]) if (b.handle(e)) return;
-    if (devMode(this.store)) for (const b of [this.devButton, this.lagButton, this.logButton]) if (b.handle(e)) return;
+    const rows = [...this.leftRows(), ...this.soundRows()];
+    for (const b of [...rows.map((r) => r.b), this.resetButton, this.backButton]) if (b.handle(e)) return;
   }
 
   /**
@@ -57,42 +103,46 @@ export class SettingsScene {
     const t = minTouch(view);
     ctx.fillStyle = THEME.background;
     ctx.fillRect(0, 0, width, height);
-    pixelText(ctx, 'Einstellungen', width / 2, 26, { size: 16, align: 'center', color: UI.gold });
-    const w = Math.min(width - 40, 420);
-    const x = width / 2 - w / 2;
-    const rowH = t + 14;
-    const dev = devMode(this.store);
-    const n = ROWS.length + (dev ? 3 : 0);
-    pixelPanel(ctx, x, 50, w, rowH * n + 10);
-    /**
-     * @param {PixelButton} b @param {boolean} on @param {string} label @param {string} hint @param {number} i
-     * @param {string} [text] Knopf-Text statt An/Aus
-     */
-    const row = (b, on, label, hint, i, text) => {
-      const cy = 55 + rowH * (i + 0.5);
-      pixelText(ctx, label, x + 12, cy - 5, { size: 8 });
-      pixelText(ctx, hint, x + 12, cy + 7, { size: 6, color: UI.dim });
-      b.label = text ?? (on ? 'An' : 'Aus');
-      Object.assign(b, on ? { fill: UI.green, light: '#8fe39a' } : { fill: '#4a4038', light: '#6a6058' });
-      const bw = text && text.length > 6 ? 120 : 80;
-      b.place(x + w - 12 - bw / 2, cy, bw, t);
-      b.render(ctx);
-    };
-    ROWS.forEach((r, i) => row(this.toggles[i], SETTINGS[r.key], r.label, r.hint, i));
-    if (dev) {
-      row(this.devButton, true, 'Entwicklermodus', 'Sandbox im Titel (5x aufs Logo tippen)', ROWS.length);
-      row(this.lagButton, LAG.ms > 0, 'Netz-Lag', 'Verzögerung aller Netz-Nachrichten (Test)', ROWS.length + 1, `${LAG.ms} ms`);
-      const c = NETLOG.counts();
-      const info = this.logInfo || `Desync ${c.desync ?? 0}, abgelehnt ${c.abgelehnt ?? 0}, Verbindung ${c.verbindung ?? 0}`;
-      row(this.logButton, true, 'Netz-Log', info, ROWS.length + 2, 'Log kopieren');
-    }
-    const ry = 50 + rowH * n + 10 + t / 2 + 12;
-    this.resetButton.place(width / 2, ry, Math.min(w, 300), t);
+    pixelText(ctx, 'Einstellungen', width / 2, 18, { size: 12, align: 'center', color: UI.gold });
+    const left = this.leftRows();
+    const sound = this.soundRows();
+    const two = width >= 440;
+    const cols = two ? [left, sound] : [[...sound, ...left]];
+    const top = 34;
+    const bottom = height - t - 14;
+    const maxRows = Math.max(...cols.map((c) => c.length));
+    const rowH = Math.min(t + 14, Math.floor((bottom - top - 16) / maxRows));
+    const gap = 8;
+    const w = two ? Math.min(300, (width - 24 - gap) / 2) : Math.min(width - 24, 420);
+    const x0 = width / 2 - (two ? w + gap / 2 : w / 2);
+    const titles = two ? ['Bild und Bedienung', 'Ton'] : ['Einstellungen'];
+    cols.forEach((rows, ci) => {
+      const x = x0 + ci * (w + gap);
+      pixelPanel(ctx, x, top, w, rowH * rows.length + 14);
+      if (two) pixelText(ctx, titles[ci], x + 8, top + 7, { size: 6, color: UI.gold });
+      rows.forEach((r, i) => this.row(ctx, r, x, w, top + 12 + rowH * (i + 0.5), Math.min(t, rowH - 4)));
+    });
+    const by = height - t / 2 - 8;
+    this.resetButton.place(width / 2 - 70, by, Math.min(230, width / 2 - 20), t);
     this.resetButton.render(ctx);
-    const ok = performance.now() - this.resetAt < 2000;
-    pixelText(ctx, ok ? 'Knirps erklärt wieder alles beim ersten Mal.' : 'Erstes PvP, Blutmond, Niederlage, Rathaus 2',
-      width / 2, ry + t / 2 + 10, { size: 6, align: 'center', color: ok ? UI.green : UI.dim });
-    this.backButton.place(width / 2, height - t / 2 - 16, 160, t);
+    this.backButton.place(width / 2 + 120, by, 110, t);
     this.backButton.render(ctx);
+    if (performance.now() - this.resetAt < 2000) {
+      pixelText(ctx, 'Knirps erklärt wieder alles beim ersten Mal.', width / 2, by - t / 2 - 6, { size: 6, align: 'center', color: UI.green });
+    }
+  }
+
+  /**
+   * Eine Zeile: Name, Hinweis, Knopf rechts.
+   * @param {CanvasRenderingContext2D} ctx @param {Row} r @param {number} x @param {number} w @param {number} cy @param {number} bh
+   */
+  row(ctx, r, x, w, cy, bh) {
+    pixelText(ctx, r.label, x + 8, cy - 5, { size: 8 });
+    pixelText(ctx, r.hint, x + 8, cy + 6, { size: 6, color: UI.dim });
+    r.b.label = r.text ?? (r.on ? 'An' : 'Aus');
+    Object.assign(r.b, r.on ? ON : OFF);
+    const bw = r.b.label.length > 6 ? 96 : 62;
+    r.b.place(x + w - 8 - bw / 2, cy, bw, bh);
+    r.b.render(ctx);
   }
 }

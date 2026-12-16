@@ -5,6 +5,7 @@
 import { CONFIG } from '../config.js';
 import { pixelText, pixelWidth } from './pixel-font.js';
 import { UI, pixelPanel } from './pixel-ui.js';
+import { UI_EVENTS } from './ui-events.js';
 
 export class Toasts {
   constructor() {
@@ -20,7 +21,7 @@ export class Toasts {
     const now = performance.now();
     this.list = this.list.filter((t) => t.text !== text).slice(-1);
     this.list.push({ text, error, at: now });
-    if (error && typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(CONFIG.buildUi.vibrateMs);
+    if (error) UI_EVENTS.error(); // Ton + Vibration (abschaltbar)
   }
 
   /**

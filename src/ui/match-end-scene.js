@@ -6,6 +6,8 @@
 import { THEME } from '../render/theme.js';
 import { pixelText } from './pixel-font.js';
 import { PixelButton, UI, drawHeart, minTouch, pixelPanel } from './pixel-ui.js';
+import { playSfx } from '../audio/sfx.js';
+import { music } from './scene-audio.js';
 
 const TITLE = { win: 'Sieg!', loss: 'Niederlage', draw: 'Unentschieden' };
 const COLOR = { win: UI.gold, loss: UI.red, draw: UI.text };
@@ -30,6 +32,9 @@ export class MatchEndScene {
     this.menu = p.menu;
     this.againButton.label = p.againLabel ?? 'Nochmal';
     this.at = performance.now();
+    music(null);
+    const o = p.summary?.outcome;
+    playSfx(o === 'win' ? 'victory' : o === 'loss' ? 'defeat' : 'ready');
   }
 
   /** @param {import('./pointer.js').GamePointerEvent} e */

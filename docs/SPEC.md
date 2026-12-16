@@ -341,3 +341,16 @@ mind. 30 % · Dauer bei 3 Leben 14–20 min.
 
 Kampfwert = Wurzel(HP × Schaden/s) × F / Kosten. Truppen sollen 1.35–1.65 pro
 Energie liegen, Verteidigungen 0.9–1.15 pro Gold.
+
+## 14 Ton und Haptik
+- Alles per Web Audio synthetisiert (Oszillatoren, Rauschen, Hüllkurven, Filter), keine Dateien.
+  Code in `src/audio/`; `src/core` kennt kein Audio, Auslöser sind `battle.events` und UI-Ereignisse.
+- Der AudioContext startet erst bei der ersten Berührung/Taste (Handy-Regel).
+- Kanäle Musik, Effekte, Bedienung mit eigener Lautstärke (0/25/50/75/100 %) und Master-Stumm;
+  gespeichert im Gerät. Höchstens 16 Effekt-Stimmen (UI eigene 6), gleicher Sound innerhalb
+  50 ms nur einmal; leichte Stereo-Verteilung nach Bildschirm-x.
+- Musik: «Dorf» (Bauphase, 90 BPM), «Raid» (Kampf, 140 BPM, letzte 10 s +10 % Tempo),
+  «Blutmond» (Raid in Moll, ab der Blutmond-Ante), «Titel» (Dorf mit voller Besetzung);
+  nahtlose Schleifen von 60–90 s, 1 s Überblenden.
+- Haptik (abschaltbar): Fehler, Leben verloren, grosse Explosion (Gebäude ab Grösse 3).
+- Sandbox → «Sound-Test»: ein Knopf pro Sound, Varianten, Musik-Umschalter.

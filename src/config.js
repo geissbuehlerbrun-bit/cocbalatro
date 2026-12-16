@@ -496,6 +496,26 @@ export const CONFIG = deepFreeze({
     devDropSeconds: 10, // Entwicklermenü «Funkloch»: Verbindung so lange weg
   },
 
+  // Sound (Prompt 23, SPEC 14): alles per Web Audio synthetisiert, keine Dateien
+  audio: {
+    maxVoices: 16, // gleichzeitige Effekte (Kampf), mehr werden verworfen
+    maxUiVoices: 6, // gleichzeitige UI-Töne
+    mergeMs: 50, // gleicher Sound innerhalb dieser Zeit = einmal
+    panWidth: 0.6, // Stereo-Breite (0 = mono, 1 = ganz links/rechts am Bildrand)
+    pitchVariation: 0.06, // zufällige Tonhöhe ± so viel (6 %)
+    fadeSeconds: 1, // Überblenden zwischen Musikstücken
+    lookaheadSeconds: 0.15, // Sequencer plant so weit voraus
+    schedulerMs: 25, // und schaut so oft nach
+    volumes: { music: 0.5, sfx: 0.8, ui: 0.7 }, // Standard-Lautstärken der Kanäle
+    volumeSteps: [0, 0.25, 0.5, 0.75, 1], // Einstellungen: Tippen schaltet weiter
+    masterGain: 0.8,
+    bpm: { dorf: 90, raid: 140 },
+    raidSpeedupLastSeconds: 10, // letzte Sekunden eines Kampfs: Tempo +raidSpeedupPct
+    raidSpeedupPct: 10,
+    haptics: { error: [30], lifeLost: [80, 60, 140], bigExplosion: [45] }, // Vibration in ms (an, aus, an …)
+    bigExplosionMinSize: 3, // Gebäude ab dieser Grösse: «grosse» Explosion + Vibration
+  },
+
   // SPEC 13 – Balancing-Zielwerte (für Bot-Tests in tools/)
   balance: {
     campStartArmyPercent: [60, 80],

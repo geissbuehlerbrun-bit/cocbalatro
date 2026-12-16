@@ -14,6 +14,7 @@ import { Toasts } from './toast.js';
 import { clearMatch, defaultStore, devMode, loadMatch, setDevMode } from './match-save.js';
 import { startSession } from './match-session.js';
 import { clearNetMatch, loadNetMatch } from './net-session.js';
+import { music } from './scene-audio.js';
 
 const SP = CONFIG.singlePlayer;
 
@@ -38,6 +39,7 @@ export class TitleScene {
     this.scenes.ticker = null;
     this.taps = [];
     this.dialog.close();
+    music('titel');
     const net = loadNetMatch(this.store);
     if (net) { this.askRejoin(net); return; }
     const saved = loadMatch(this.store);

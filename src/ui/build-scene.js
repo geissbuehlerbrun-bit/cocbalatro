@@ -16,7 +16,8 @@ import { ParticlePool } from '../render/fx/particles.js';
 import { fieldToIso } from '../render/iso.js';
 import { SceneRenderer } from '../render/scene-renderer.js';
 import { THEME } from '../render/theme.js';
-import { playTick, unlockAudio } from '../audio/tick.js';
+import { playSfx } from '../audio/sfx.js';
+import { music, soundSink } from './scene-audio.js';
 import { BuildPlacer, drawRange } from './build-placer.js';
 import { BuildButtons } from './build-hud.js';
 import { armySink, buildAction, buildTarget, openTutorialUpgrade, watchTutorial } from './build-scene-tutorial.js';
@@ -52,7 +53,7 @@ export class BuildScene {
     this.particles = new ParticlePool(160);
     const toast = (/** @type {string} */ t, /** @type {boolean} */ e = true) => this.toasts.show(t, e);
     const village = () => this.host.side.village;
-    const sink = { apply: (/** @type {any} */ a) => this.host.apply(a), setReady: (/** @type {boolean} */ r) => this.host.setReady(r) };
+    const sink = soundSink({ apply: (/** @type {any} */ a) => this.host.apply(a), setReady: (/** @type {boolean} */ r) => this.host.setReady(r) }, village);
     this.sink = sink;
     this.placer = new BuildPlacer({ camera: cam, village, sink, toast, onPlaced: (ids) => { this.selection = ids.slice(0, 1); } });
     const close = () => { this.panel = null; };
@@ -98,6 +99,7 @@ export class BuildScene {
     this.coop = params.coop ?? null;
     this.managed = Boolean(params.managed);
     this.onMenu = params.onMenu ?? null;
+    music('dorf');
     /** @type {number[]} */
     this.selection = [];
     /** @type {'shop' | 'army' | 'research' | null} */
@@ -165,7 +167,7 @@ export class BuildScene {
     }
     const s = this.secondsLeft();
     if (s !== this.lastSecond) {
-      if (s > 0 && s <= BU.warnSeconds && this.running) playTick(s <= 5);
+      if (s > 0 && s <= BU.warnSeconds && this.running) playSfx('countdown', { high: s <= 5 });
       this.lastSecond = s;
     }
   }
@@ -174,6 +176,7 @@ export class BuildScene {
     if (this.myReady) return;
     const r = this.host.setReady(true);
     if (!r.ok) { this.toasts.show(r.reason ?? 'Geht nicht.'); return; }
+    playSfx('ready');
     this.placer.cancel();
     this.panel = null;
     if (!this.managed) this.botAt = performance.now() + BU.sandbox.botReadyAfterMs;
@@ -256,7 +259,6 @@ export class BuildScene {
 
   /** @param {import('./pointer.js').GamePointerEvent} e */
   onPointer(e) {
-    if (e.type === 'down') unlockAudio();
     if (this.coop?.handle(e, this)) return;
     const cam = this.renderer.camera;
     if (this.capture && e.id === this.capture.id) {
