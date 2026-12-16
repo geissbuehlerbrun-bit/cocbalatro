@@ -63,7 +63,17 @@ export const PATHS = Object.freeze({
   snapshot: (/** @type {string} */ code, /** @type {number} */ ante, /** @type {number} */ side) => joinPath('rooms', code, 'snapshots', ante, side),
   battle: (/** @type {string} */ code, /** @type {string} */ battleKey) => joinPath('rooms', code, 'battles', battleKey),
   inputs: (/** @type {string} */ code, /** @type {string} */ battleKey) => joinPath('rooms', code, 'battles', battleKey, 'inputs'),
-  result: (/** @type {string} */ code, /** @type {string} */ battleKey) => joinPath('rooms', code, 'battles', battleKey, 'result'),
+  /** Ergebnis pro Spieler (2vs2: beide Clients eines Teams melden) */
+  results: (/** @type {string} */ code, /** @type {string} */ battleKey) => joinPath('rooms', code, 'battles', battleKey, 'results'),
+  result: (/** @type {string} */ code, /** @type {string} */ battleKey, /** @type {string} */ uid) => joinPath('rooms', code, 'battles', battleKey, 'results', uid),
+  /** Lockstep: Eingaben, die beim Partner zu spät ankamen (Host lässt sie weg) */
+  late: (/** @type {string} */ code, /** @type {string} */ battleKey) => joinPath('rooms', code, 'battles', battleKey, 'late'),
   verdict: (/** @type {string} */ code, /** @type {string} */ battleKey) => joinPath('rooms', code, 'battles', battleKey, 'verdict'),
-  pings: (/** @type {string} */ code) => joinPath('rooms', code, 'pings'),
+  /** Pings im Kampf (2vs2), pro Kampf */
+  pings: (/** @type {string} */ code, /** @type {string} */ battleKey) => joinPath('rooms', code, 'pings', battleKey),
+  /** Team (2vs2): Sperren beim Verschieben, Partner-Cursor, Schnell-Chat – nur die eigene Seite */
+  locks: (/** @type {string} */ code, /** @type {number} */ side) => joinPath('rooms', code, 'locks', side),
+  lock: (/** @type {string} */ code, /** @type {number} */ side, /** @type {number} */ id) => joinPath('rooms', code, 'locks', side, id),
+  cursors: (/** @type {string} */ code, /** @type {number} */ side) => joinPath('rooms', code, 'cursors', side),
+  chat: (/** @type {string} */ code, /** @type {number} */ side) => joinPath('rooms', code, 'chat', side),
 });

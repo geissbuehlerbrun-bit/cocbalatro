@@ -1,22 +1,25 @@
 /**
  * Einblendungen der Kampf-Szene: Countdown, «Wirklich aufgeben?» und
- * «Warte auf den Gegner …» (Netz-PvP, bis der Host ausgewertet hat).
+ * «Warte auf den Gegner …» (Netz-PvP, bis der Host ausgewertet hat) bzw.
+ * «Warte auf Partner …» (Lockstep), dazu der Inhalt der Ergebnis-Karte.
  */
 import { CONFIG } from '../config.js';
 import { UI, minTouch, pixelPanel } from './pixel-ui.js';
 import { pixelText } from './pixel-font.js';
+import { pvpLoser } from '../core/match-results.js';
 
 const UIC = CONFIG.battleUi;
 
 /**
  * @param {CanvasRenderingContext2D} ctx @param {{width: number, height: number}} view @param {number} now
+ * @param {string} [text]
  */
-export function drawWaiting(ctx, view, now) {
+export function drawWaiting(ctx, view, now, text = 'Warte auf den Gegner') {
   const w = Math.min(view.width - 24, 280);
   const x = (view.width - w) / 2;
   const y = view.height / 2 - 30;
   pixelPanel(ctx, x, y, w, 50);
-  pixelText(ctx, 'Warte auf den Gegner', view.width / 2, y + 18, { size: 8, align: 'center' });
+  pixelText(ctx, text, view.width / 2, y + 18, { size: 8, align: 'center' });
   pixelText(ctx, '.'.repeat(1 + Math.floor(now / 400) % 3), view.width / 2, y + 34, { size: 8, align: 'center', color: UI.gold });
 }
 
@@ -61,4 +64,34 @@ export function drawConfirm(s, ctx, view) {
   s.confirmNo.place(x + w - 10 - bw / 2, y + h - 10 - t / 2, bw, t);
   s.confirmYes.render(ctx);
   s.confirmNo.render(ctx);
+}
+
+/**
+ * Inhalt der Ergebnis-Karte (Raid oder PvP; Netz: Auswertung des Hosts).
+ * @param {any} sc Kampf-Szene
+ * @returns {import('./battle-result-card.js').ResultInfo}
+ */
+export function resultInfoOf(sc) {
+  const r = sc.battle.result;
+  const mine = { stars: r.stars, percent: r.percent };
+  if (!sc.setup.pvp) {
+    const verdict = r.stars > 0 ? 'Raid geschafft!' : 'Raid vorbei';
+    return { mode: 'kobold', title: sc.setup.title, mine, loot: r.loot, verdict };
+  }
+  const official = sc.setup.pvp.official;
+  if (official) {
+    const verdict = official.outcome === 'draw' ? 'Unentschieden' : official.outcome === 'loss' ? 'Verloren' : 'Gewonnen!';
+    return { mode: 'pvp', title: `gegen ${sc.setup.title}`, mine: official.mine, opp: official.opp,
+      livesBefore: official.livesBefore, livesAfter: official.livesAfter, verdict };
+  }
+  const opp = sc.setup.pvp.opponent.result;
+  const loser = pvpLoser({ ...mine, ticksUsed: r.ticksUsed }, opp);
+  const blood = sc.setup.ante >= CONFIG.match.bloodMoonFromAnte;
+  const loss = blood ? CONFIG.match.lifeLoss.bloodMoon : CONFIG.match.lifeLoss.normal;
+  const before = sc.setup.pvp.lives;
+  /** @type {[number, number]} */
+  const after = [0, 1].map((s) => Math.max(0, before[s] - (loser === null ? loss.draw : loser === s ? loss.loser : 0)));
+  const verdict = loser === null ? 'Unentschieden' : loser === 0 ? 'Verloren' : 'Gewonnen!';
+  return { mode: 'pvp', title: `gegen ${sc.setup.title}`, mine, opp: { stars: opp.stars, percent: opp.percent },
+    livesBefore: before, livesAfter: after, verdict };
 }

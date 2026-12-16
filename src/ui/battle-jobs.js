@@ -12,6 +12,7 @@ import { step } from '../core/battle.js';
  * @property {string} id
  * @property {any} battle
  * @property {(battle: any) => void} onDone
+ * @property {(battle: any) => void} [onStep]  nach jedem Tick (z. B. Prüfsummen festhalten)
  */
 
 export class BattleJobs {
@@ -43,7 +44,10 @@ export class BattleJobs {
     const n = CONFIG.singlePlayer.jobStepsPerCheck;
     while (this.jobs.length > 0 && performance.now() - start < budgetMs) {
       const job = this.jobs[0];
-      for (let i = 0; i < n && !job.battle.ended; i++) step(job.battle);
+      for (let i = 0; i < n && !job.battle.ended; i++) {
+        step(job.battle);
+        job.onStep?.(job.battle);
+      }
       if (job.battle.ended) {
         this.jobs.shift();
         job.onDone(job.battle);
@@ -58,7 +62,10 @@ export class BattleJobs {
   finish(id) {
     const job = this.jobs.find((j) => j.id === id);
     if (!job) return;
-    while (!job.battle.ended) step(job.battle);
+    while (!job.battle.ended) {
+      step(job.battle);
+      job.onStep?.(job.battle);
+    }
     this.jobs = this.jobs.filter((j) => j !== job);
     job.onDone(job.battle);
   }

@@ -1,12 +1,14 @@
 /**
  * Einstellungen: Bildschirmwackeln und Schadenszahlen (settings.js),
- * Anzeige des Entwicklermodus. Nur Darstellung, nie Spiellogik.
+ * Anzeige des Entwicklermodus, dort auch der künstliche Netz-Lag (0/150/400 ms).
+ * Nur Darstellung bzw. Testwerkzeug, nie Spiellogik.
  */
 import { THEME } from '../render/theme.js';
 import { pixelText } from './pixel-font.js';
 import { PixelButton, UI, minTouch, pixelPanel } from './pixel-ui.js';
 import { SETTINGS, toggleSetting } from './settings.js';
 import { defaultStore, devMode, setDevMode } from './match-save.js';
+import { LAG, cycleLag } from '../net/lag.js';
 
 const ROWS = /** @type {const} */ ([
   { key: 'shake', label: 'Bildschirmwackeln', hint: 'bei grossen Explosionen' },
@@ -20,6 +22,7 @@ export class SettingsScene {
     this.store = defaultStore();
     this.toggles = ROWS.map((r) => new PixelButton('', () => toggleSetting(r.key)));
     this.devButton = new PixelButton('', () => setDevMode(this.store, !devMode(this.store)));
+    this.lagButton = new PixelButton('', () => cycleLag());
     this.backButton = new PixelButton('Zurück', () => scenes.go('title'), { fill: '#5a4a3a', light: '#9a8a7a' });
     this.resetButton = new PixelButton('Tutorial-Hinweise zurücksetzen', () => {
       scenes.overlay?.resetHints();
@@ -31,7 +34,7 @@ export class SettingsScene {
   /** @param {import('./pointer.js').GamePointerEvent} e */
   onPointer(e) {
     for (const b of [...this.toggles, this.resetButton, this.backButton]) if (b.handle(e)) return;
-    if (devMode(this.store)) this.devButton.handle(e);
+    if (devMode(this.store) && !this.devButton.handle(e)) this.lagButton.handle(e);
   }
 
   /**
@@ -49,7 +52,7 @@ export class SettingsScene {
     const x = width / 2 - w / 2;
     const rowH = t + 14;
     const dev = devMode(this.store);
-    const n = ROWS.length + (dev ? 1 : 0);
+    const n = ROWS.length + (dev ? 2 : 0);
     pixelPanel(ctx, x, 50, w, rowH * n + 10);
     /** @param {PixelButton} b @param {boolean} on @param {string} label @param {string} hint @param {number} i */
     const row = (b, on, label, hint, i) => {
@@ -62,7 +65,11 @@ export class SettingsScene {
       b.render(ctx);
     };
     ROWS.forEach((r, i) => row(this.toggles[i], SETTINGS[r.key], r.label, r.hint, i));
-    if (dev) row(this.devButton, true, 'Entwicklermodus', 'Sandbox im Titel (5x aufs Logo tippen)', ROWS.length);
+    if (dev) {
+      row(this.devButton, true, 'Entwicklermodus', 'Sandbox im Titel (5x aufs Logo tippen)', ROWS.length);
+      row(this.lagButton, LAG.ms > 0, 'Netz-Lag', 'Verzögerung aller Netz-Nachrichten (Test)', ROWS.length + 1);
+      this.lagButton.label = `${LAG.ms} ms`;
+    }
     const ry = 50 + rowH * n + 10 + t / 2 + 12;
     this.resetButton.place(width / 2, ry, Math.min(w, 300), t);
     this.resetButton.render(ctx);

@@ -19,6 +19,7 @@ const UIC = CONFIG.battleUi;
  * @property {() => string | null} selectedType  gewählt und noch vorrätig
  * @property {(cx: number, cy: number) => boolean} canDeploy
  * @property {(cmd: import('./input-sink.js').DeployCommand) => boolean} send
+ * @property {(px: number, py: number) => boolean} [onHoldBlocked]  Halten, wo nicht abgesetzt werden kann (2vs2: Ping)
  */
 
 export class DeployController {
@@ -88,6 +89,12 @@ export class DeployController {
     const interval = 1000 / CONFIG.battle.deployHoldPerSecond;
     if (!p.holding) {
       if (now - p.start < UIC.holdMs) return;
+      const c = this.cellOf(p.x, p.y);
+      if (this.host.onHoldBlocked && !this.host.canDeploy(c.x, c.y) && Math.hypot(p.x - p.downEvent.x, p.y - p.downEvent.y) < 8
+        && this.host.onHoldBlocked(p.x, p.y)) {
+        this.press = null;
+        return;
+      }
       p.holding = true;
       p.nextDrop = now;
     }
@@ -114,15 +121,19 @@ export class DeployController {
   drop(px, py, tap) {
     const type = this.host.selectedType();
     if (!type) return;
-    const f = screenToWorld(px, py, this.host.camera);
-    const cx = Math.floor(f.x);
-    const cy = Math.floor(f.y);
+    const { x: cx, y: cy } = this.cellOf(px, py);
     const inside = cx >= 0 && cy >= 0 && cx < FIELD_SIZE && cy < FIELD_SIZE;
     if (!inside || !this.host.canDeploy(cx, cy)) {
       if (inside) this.reject(tap);
       return;
     }
     if (this.host.send({ type, cellX: cx, cellY: cy })) this.sent += 1;
+  }
+
+  /** Kampffeld-Feld unter einem Bildschirmpunkt. @param {number} px @param {number} py */
+  cellOf(px, py) {
+    const f = screenToWorld(px, py, this.host.camera);
+    return { x: Math.floor(f.x), y: Math.floor(f.y) };
   }
 
   /**

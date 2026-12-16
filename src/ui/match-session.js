@@ -40,7 +40,7 @@ export function sceneView(scenes, o) {
     build: (host) => {
       checkLoss();
       overlay?.clear('raid');
-      scenes.go('build', { host, managed: true, onMenu: o.toMenu });
+      scenes.go('build', { host, managed: true, onMenu: o.toMenu, coop: host.coop ?? null }); // coop: 2vs2-Partner
       const m = host.match;
       if (m.ante === 1 && m.phase === 'buildA') {
         if (m.tutorialMode === 'kurz') overlay?.play('build-kurz', [...SHORT_STEPS]);

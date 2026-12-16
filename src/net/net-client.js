@@ -8,6 +8,7 @@
  *     eigenen Aktionen, die der Host noch nicht bestätigt hat (acks).
  *     Lehnt der Host ab, verschwindet die Aktion und onReject meldet den Grund.
  *   - lädt Snapshots und Kampfdaten, meldet eigene Kampfergebnisse
+ *     (pro Spieler: results/{uid}, im 2vs2 melden beide Partner)
  * Uhr: verbleibende Zeit = phaseEndsAt − Server-Zeit (Date.now() + Offset).
  */
 import { applyAction, setReady } from '../core/match.js';
@@ -43,6 +44,9 @@ export class NetMatchClient {
     this.onReject = () => {};
     /** @type {Array<() => void>} */
     this.stops = [];
+    /** @type {Record<string, any>} Spieler im Raum (Name, Seite, Platz, verbunden) */
+    this.players = {};
+    this.slot = seat.slot;
     /** @type {Set<string>} schon gemeldete Ablehnungen */
     this.rejected = new Set();
   }
@@ -62,6 +66,7 @@ export class NetMatchClient {
       this.pending = this.pending.filter((p) => p.key > this.ackKey);
       this.cached = null;
     }));
+    this.stops.push(this.db.onValue(PATHS.players(this.code), (v) => { this.players = v ?? {}; }));
     this.stops.push(this.db.onChildAdded(PATHS.actionsResult(this.code), (key, v) => {
       if (v?.uid !== this.uid || v.ok !== false || this.rejected.has(key)) return;
       this.rejected.add(key);
@@ -168,26 +173,31 @@ export class NetMatchClient {
   }
 
   /**
-   * Eingaben eines Kampfs hochladen (ab Index from).
-   * @param {string} key @param {any[]} inputs @param {number} from
+   * Eigenen Kampf melden: noch nicht hochgeladene eigene Eingaben, dann das
+   * Ergebnis unter results/{uid} (Firebase hält die Reihenfolge der
+   * Schreibvorgänge eines Geräts ein). Im 2vs2 melden beide Partner.
+   * @param {string} key @param {{inputs: any[], result: any}} battle
+   * @param {{sent?: number, hashes?: number[]}} [o] sent = schon hochgeladene eigene Eingaben
    */
-  uploadInputs(key, inputs, from) {
+  async report(key, battle, o = {}) {
+    const own = battle.inputs.filter((i) => i.playerId === this.playerId);
     const base = PATHS.inputs(this.code, key);
-    for (let i = from; i < inputs.length; i++) {
-      const k = this.db.newKey(base);
-      this.db.set(`${base}/${k}`, encodeInput(inputs[i], this.uid)).catch(() => {});
+    for (let i = o.sent ?? 0; i < own.length; i++) {
+      this.db.set(`${base}/${this.db.newKey(base)}`, encodeInput(own[i], this.uid)).catch(() => {});
     }
-    return inputs.length;
+    await this.db.set(PATHS.result(this.code, key, this.uid), encodeResult(battle.result, own.length, o.hashes ?? []));
   }
 
-  /**
-   * Eigenen Kampf melden: fehlende Eingaben, dann das Ergebnis (Firebase
-   * hält die Reihenfolge der Schreibvorgänge eines Geräts ein).
-   * @param {string} key @param {{inputs: any[], result: any}} battle @param {number} [uploaded] schon hochgeladen
-   */
-  async report(key, battle, uploaded = 0) {
-    this.uploadInputs(key, battle.inputs, uploaded);
-    await this.db.set(PATHS.result(this.code, key), encodeResult(battle.result, battle.inputs.length));
+  /** Mitspieler im eigenen Team (2vs2) als {uid, playerId, name}. */
+  partners() {
+    return Object.entries(this.players)
+      .filter(([uid, p]) => uid !== this.uid && p.side === this.side)
+      .map(([uid, p]) => ({ uid, playerId: playerIdFor(p.side, p.slot ?? 0), name: String(p.name ?? 'Partner'), slot: p.slot ?? 0 }));
+  }
+
+  /** Ist ein Spieler getrennt? @param {string} uid */
+  isGone(uid) {
+    return this.players[uid]?.connected === false;
   }
 
   /** Schlüssel des eigenen Kampfs in der laufenden Phase. @param {string} kind */
@@ -195,8 +205,9 @@ export class NetMatchClient {
     return battleKey(this.pub?.ante ?? 0, kind, this.side);
   }
 
-  /** Eingaben eines Kampfs (z. B. Angriff des Gegners fürs Replay). @param {string} key */
+  /** Eingaben eines Kampfs (z. B. Angriff des Gegners fürs Replay), ohne zu späte. @param {string} key */
   async inputs(key) {
-    return decodeInputs(await this.db.get(PATHS.inputs(this.code, key)));
+    const [raw, late] = await Promise.all([this.db.get(PATHS.inputs(this.code, key)), this.db.get(PATHS.late(this.code, key))]);
+    return decodeInputs(raw, late);
   }
 }

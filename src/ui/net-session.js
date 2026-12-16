@@ -1,19 +1,29 @@
 /**
- * Browser-Seite des Netz-Matches (Prompt 20): aus der Lobby heraus Client,
- * (falls dieses Gerät Host ist) Host und (bei ?fake=1) Fake-Bots anlegen
- * und mit den Szenen verbinden. Lädt der Host die Seite neu und tritt dem
- * Raum wieder bei, liest der Host den Stand aus Firebase (resume).
+ * Browser-Seite des Netz-Matches (Prompt 20/21): aus der Lobby heraus Client
+ * und (falls dieses Gerät Host ist) Host anlegen und mit den Szenen
+ * verbinden. Fake-Bots (?fake=N) spielen selbst (bot-runner.js, in eigenen
+ * Workern). Lädt der Host die Seite neu und tritt dem Raum wieder bei,
+ * liest der Host den Stand aus Firebase (resume).
  */
 import { NetMatchClient } from '../net/net-client.js';
 import { NetMatchHost } from '../net/net-match.js';
 import { NetMatchController } from './net-controller.js';
-import { NetBot } from './net-bot.js';
 import { sceneView } from './match-session.js';
+
+/**
+ * Namen der Gegenseite («Bot 2 & Bot 3» im 2vs2).
+ * @param {Record<string, any>} players @param {number} side
+ */
+export function opponentNames(players, side) {
+  const names = Object.values(players).filter((p) => p.side === 1 - side).sort((a, b) => (a.slot ?? 0) - (b.slot ?? 0))
+    .map((p) => String(p.name ?? 'Gegner'));
+  return names.length > 0 ? names.join(' & ') : 'Gegner';
+}
 
 /**
  * @param {import('./scenes.js').SceneManager} scenes
  * @param {{db: import('../net/db.js').NetDb, room: {code: string, meta: any, players: Record<string, any>},
- *   host?: NetMatchHost | null, botDbs?: import('../net/db.js').NetDb[], onLeave: () => void}} o
+ *   host?: NetMatchHost | null, onLeave: () => void}} o
  * @returns {Promise<NetMatchController>}
  */
 export async function startNetSession(scenes, o) {
@@ -26,12 +36,9 @@ export async function startNetSession(scenes, o) {
     await host.resume();
   }
   const client = new NetMatchClient(db, room.code, seat).listen();
-  const bots = (o.botDbs ?? []).filter((b) => room.players[b.uid]?.side !== undefined)
-    .map((b) => new NetBot(new NetMatchClient(b, room.code, room.players[b.uid]).listen()));
-  const opponent = Object.values(room.players).find((p) => p.side === 1 - seat.side);
+  client.players = { ...room.players, ...client.players };
   const leave = () => {
     controller.stop();
-    for (const b of bots) b.client.stop();
     scenes.ticker = null;
     scenes.overlay?.clear();
     o.onLeave();
@@ -41,8 +48,9 @@ export async function startNetSession(scenes, o) {
     toMenu: leave,
     end: (summary) => scenes.go('match-end', { summary, again: leave, menu: leave, againLabel: 'Lobby' }),
   });
-  const controller = new NetMatchController({ view, client, host, extras: bots, opponentName: opponent?.name ?? 'Gegner' });
-  client.onReject = (reason) => /** @type {any} */ (scenes.current)?.toasts?.show?.(reason);
+  const toast = (/** @type {string} */ msg) => /** @type {any} */ (scenes.current)?.toasts?.show?.(msg);
+  const controller = new NetMatchController({ view, client, host, opponentName: opponentNames(room.players, seat.side), toast });
+  client.onReject = toast;
   scenes.ticker = controller;
   scenes.go('match-card', { card: { title: 'Verbinde …', hold: true }, onDone: () => {} });
   return controller;

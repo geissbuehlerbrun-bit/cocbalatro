@@ -79,8 +79,9 @@ export class MemoryHub {
   write(writes) {
     for (const [path, value] of writes) {
       const keys = split(path);
-      const v = clone(this.resolve(value));
-      if (keys.length === 0) { this.data = prune(v); continue; }
+      const v = prune(clone(this.resolve(value)));
+      if (keys.length === 0) { this.data = v; continue; }
+      if (v === null) { this.removeAt(keys); continue; }
       this.data = this.data && typeof this.data === 'object' ? this.data : {};
       let node = this.data;
       for (const k of keys.slice(0, -1)) {
@@ -88,9 +89,31 @@ export class MemoryHub {
         node = node[k];
       }
       node[keys[keys.length - 1]] = v;
-      this.data = prune(this.data);
     }
-    for (const c of this.clients) c.notify();
+    // nur Listener benachrichtigen, deren Pfad betroffen ist (schnell bei langen Listen)
+    const paths = writes.map(([p]) => split(p).join('/'));
+    for (const c of this.clients) c.notify(paths);
+  }
+
+  /**
+   * Wert löschen und leer gewordene Eltern entfernen (wie Firebase).
+   * @param {string[]} keys
+   */
+  removeAt(keys) {
+    /** @type {Array<[any, string]>} */
+    const stack = [];
+    let node = this.data;
+    for (const k of keys) {
+      if (!node || typeof node !== 'object' || !(k in node)) return;
+      stack.push([node, k]);
+      node = node[k];
+    }
+    for (let i = stack.length - 1; i >= 0; i--) {
+      const [parent, k] = stack[i];
+      if (i === stack.length - 1 || Object.keys(parent[k]).length === 0) delete parent[k];
+      else break;
+    }
+    if (this.data && Object.keys(this.data).length === 0) this.data = null;
   }
 
   /** Zeitlich sortierter Schlüssel wie bei Firebase. */
@@ -246,11 +269,35 @@ export class MemoryClient {
     if (!this.connected) throw new Error('offline');
   }
 
-  /** Nach jedem Schreiben im Hub. */
-  notify() {
+  /**
+   * Nach jedem Schreiben im Hub. paths = geschriebene Pfade (null = alle prüfen).
+   * Kinder-Listener: ein neues Kind unter dem Listener-Pfad wird einzeln
+   * gemeldet, ohne die ganze Liste zu lesen.
+   * @param {string[] | null} [paths]
+   */
+  notify(paths = null) {
     if (!this.connected) return;
-    for (const l of [...this.valueListeners]) this.deliver(l);
-    for (const l of [...this.childListeners]) this.deliverChildren(l);
+    /** @param {string} a @param {string} b a liegt auf/über b */
+    const above = (a, b) => a === '' || a === b || b.startsWith(`${a}/`);
+    for (const l of [...this.valueListeners]) {
+      if (!paths || paths.some((p) => above(l.path, p) || above(p, l.path))) this.deliver(l);
+    }
+    for (const l of [...this.childListeners]) {
+      if (!paths) { this.deliverChildren(l); continue; }
+      for (const p of paths) {
+        if (above(p, l.path)) this.deliverChildren(l);
+        else if (p.startsWith(`${l.path}/`)) this.deliverChild(l, p.slice(l.path.length + 1).split('/')[0]);
+      }
+    }
+  }
+
+  /** @param {{path: string, cb: (k: string, v: any) => void, seen: Set<string>}} l @param {string} k */
+  deliverChild(l, k) {
+    if (l.seen.has(k)) return;
+    const v = this.hub.read(`${l.path}/${k}`);
+    if (v === null) return;
+    l.seen.add(k);
+    l.cb(k, v);
   }
 
   /** @param {{path: string, cb: (v: any) => void, last: string}} l */

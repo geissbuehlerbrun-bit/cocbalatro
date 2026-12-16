@@ -12,7 +12,6 @@
 import { CONFIG } from '../config.js';
 import { createBattle, canDeployAt, loadInputs, replayBattle, step } from '../core/battle.js';
 import { computeLoot } from '../core/battle-result.js';
-import { pvpLoser } from '../core/match-results.js';
 import { SceneRenderer } from '../render/scene-renderer.js';
 import { THEME } from '../render/theme.js';
 import { SETTINGS } from './settings.js';
@@ -23,7 +22,8 @@ import { ResultCard } from './battle-result-card.js';
 import { PixelButton, UI, minTouch } from './pixel-ui.js';
 import { loadPixelFont, pixelText } from './pixel-font.js';
 import { battleTarget } from './battle-tutorial.js';
-import { drawConfirm, drawCountdown, drawWaiting } from './battle-overlays.js';
+import { drawConfirm, drawCountdown, drawWaiting, resultInfoOf } from './battle-overlays.js';
+import { PingMenu } from './battle-coop.js';
 
 const UIC = CONFIG.battleUi;
 const TPS = CONFIG.battle.ticksPerSecond;
@@ -47,6 +47,8 @@ const TPS = CONFIG.battle.ticksPerSecond;
  * @property {(rec: RecordedBattle) => void} [onEnd]  sobald der Kampf vorbei ist (Netz: Ergebnis melden)
  * @property {(battle: any, playerId: number) => import('./input-sink.js').InputSink} [makeSink]
  * @property {(summary: {result: any, info: any}) => void} [onDone]  nach «Weiter»
+ * @property {{players: number[], pings: import('../net/team.js').PingLink, uid: string}} [coop]
+ *   2vs2: Spieler-IDs des Teams (Farbringe), Pings
  */
 
 export class BattleScene {
@@ -56,12 +58,15 @@ export class BattleScene {
     this.renderer = new SceneRenderer(7);
     this.renderer.fx.options = SETTINGS;
     this.renderer.camera.onTap = () => {};
-    this.renderer.camera.onLongPress = (px, py) => this.renderer.showInfoAt(px, py);
+    this.renderer.camera.onLongPress = (px, py) => {
+      if (!this.pingMenu?.openAt(px, py, this.renderer.camera)) this.renderer.showInfoAt(px, py);
+    };
     this.hud = new BattleHud();
     this.deploy = new DeployController({
       camera: this.renderer.camera,
       selectedType: () => (this.canAct() && this.available(this.selected) > 0 ? this.selected : null),
       canDeploy: (cx, cy) => canDeployAt(this.battle, cx, cy),
+      onHoldBlocked: (px, py) => Boolean(this.pingMenu?.openAt(px, py, this.renderer.camera)),
       send: (cmd) => {
         const ok = this.sink.deploy(cmd).ok;
         if (ok) this.scenes.emit?.('troopDeployed');
@@ -92,6 +97,7 @@ export class BattleScene {
     this.playerId = setup.playerId ?? 1;
     this.battle = createBattle(setup.params);
     this.sink = (setup.makeSink ?? ((b, id) => new LocalInputSink(b, id)))(this.battle, this.playerId);
+    this.pingMenu = setup.coop ? new PingMenu(setup.coop.pings) : null;
     this.types = Object.keys(this.battle.reserve);
     this.selected = this.types[0] ?? '';
     /** @type {'countdown' | 'fight' | 'ended' | 'result' | 'replay'} */
@@ -144,7 +150,9 @@ export class BattleScene {
       this.phaseStart = now;
     }
     if (this.phase === 'fight') {
-      this.stepOnce();
+      // Netz: Lockstep-Tor; wartet es, bleiben die Truppen stehen (kein Zurückspringen)
+      if (this.sink.tryStep && !this.sink.tryStep(() => this.stepOnce())) this.prev = new Map(this.battle.troops.map((t) => [t.id, { x: t.x, y: t.y }]));
+      else if (!this.sink.tryStep) this.stepOnce();
       if (this.battle.ended) {
         this.phase = 'ended';
         this.phaseStart = now;
@@ -187,28 +195,7 @@ export class BattleScene {
 
   /** @returns {import('./battle-result-card.js').ResultInfo} */
   resultInfo() {
-    const r = this.battle.result;
-    const mine = { stars: r.stars, percent: r.percent };
-    if (!this.setup.pvp) {
-      const verdict = r.stars > 0 ? 'Raid geschafft!' : 'Raid vorbei';
-      return { mode: 'kobold', title: this.setup.title, mine, loot: r.loot, verdict };
-    }
-    const official = this.setup.pvp.official;
-    if (official) {
-      const verdict = official.outcome === 'draw' ? 'Unentschieden' : official.outcome === 'loss' ? 'Verloren' : 'Gewonnen!';
-      return { mode: 'pvp', title: `gegen ${this.setup.title}`, mine: official.mine, opp: official.opp,
-        livesBefore: official.livesBefore, livesAfter: official.livesAfter, verdict };
-    }
-    const opp = this.setup.pvp.opponent.result;
-    const loser = pvpLoser({ ...mine, ticksUsed: r.ticksUsed }, opp);
-    const blood = this.setup.ante >= CONFIG.match.bloodMoonFromAnte;
-    const loss = blood ? CONFIG.match.lifeLoss.bloodMoon : CONFIG.match.lifeLoss.normal;
-    const before = this.setup.pvp.lives;
-    /** @type {[number, number]} */
-    const after = [0, 1].map((s) => Math.max(0, before[s] - (loser === null ? loss.draw : loser === s ? loss.loser : 0)));
-    const verdict = loser === null ? 'Unentschieden' : loser === 0 ? 'Verloren' : 'Gewonnen!';
-    return { mode: 'pvp', title: `gegen ${this.setup.title}`, mine, opp: { stars: opp.stars, percent: opp.percent },
-      livesBefore: before, livesAfter: after, verdict };
+    return resultInfoOf(this);
   }
 
   /**
@@ -253,6 +240,7 @@ export class BattleScene {
   onPointer(e) {
     const now = performance.now();
     if (this.card.handle(e)) return;
+    if (this.phase !== 'replay' && this.pingMenu?.handle(e)) return;
     if (this.confirming) {
       if (!this.confirmYes.handle(e)) this.confirmNo.handle(e);
       return;
@@ -301,7 +289,7 @@ export class BattleScene {
     const showZone = this.canAct() && (this.deploy.fingerOnField || this.deploy.flash(now) > 0);
     this.renderer.renderBattle(ctx, this.battle, this.prev, this.phase === 'fight' || replay ? alpha : 1, {
       redZone: showZone, redFlash: this.deploy.flash(now),
-      attacker: opp ? (this.setup.color === 'rot' ? 'blau' : 'rot') : (this.setup.color ?? 'blau'),
+      attacker: opp ? (this.setup.color === 'rot' ? 'blau' : 'rot') : (this.setup.color ?? 'blau'), players: opp ? undefined : this.setup.coop?.players,
     });
     this.hud.layout(view, replay ? [] : this.types);
     this.hud.drawTop(ctx, view, this.hudState(now, replay, opp));
@@ -313,6 +301,8 @@ export class BattleScene {
     this.drawButtons(ctx, view, replay);
     if (this.phase === 'countdown' || (this.phase === 'fight' && now - this.phaseStart < UIC.goMs)) drawCountdown(this, ctx, view, now);
     if (this.waiting(now)) drawWaiting(ctx, view, now);
+    if (!replay) this.pingMenu?.render(ctx, view, cam, this.setup.coop?.uid ?? '', now);
+    if (this.phase === 'fight' && this.sink.waiting) drawWaiting(ctx, view, now, 'Warte auf Partner');
     if (this.confirming) drawConfirm(this, ctx, view);
     this.card.render(ctx, view, now);
   }

@@ -16,6 +16,7 @@ import {
 } from '../src/net/room.js';
 import { secondsLeft, endsAtIn } from '../src/net/server-time.js';
 import { FakePlayers } from '../src/net/fake-players.js';
+import { BotRunner } from '../src/ui/bot-runner.js';
 import { fakeCount } from '../src/net/net.js';
 import { TileKeypad } from '../src/ui/lobby-keypad.js';
 import { seatTable } from '../src/ui/lobby-room.js';
@@ -149,7 +150,7 @@ atest('Fake-Spieler füllen den Raum und lassen sich trennen', async () => {
   const hub = new MemoryHub();
   const a = hub.client('A');
   const { code } = /** @type {any} */ (await createRoom(a, { mode: '2v2', lives: 3, tutorial: 'normal', name: 'A' }));
-  const fakes = new FakePlayers(3, async (i) => hub.client(`fake-${i}`), 0);
+  const fakes = new FakePlayers(3, async (i) => new BotRunner(hub.client(`fake-${i}`)), 0);
   await fakes.follow(code);
   const room = () => ({ meta: hub.read(PATHS.meta(code)), players: hub.read(PATHS.players(code)) });
   assert(canStart(room()), 'voll und verbunden');

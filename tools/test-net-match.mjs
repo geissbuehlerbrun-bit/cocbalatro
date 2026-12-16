@@ -129,7 +129,7 @@ atest('Ganzes Match Host + 2 Bots: Phasen, Snapshots, Nachrechnen, Ende', async 
 atest('Falsche Prüfsumme: es gilt das Ergebnis des Hosts', async () => {
   const s = await setup();
   const key = '1_lager_1';
-  await s.dbB.set(PATHS.result(s.code, key), { stars: 3, percent: 100, ticks: 10, checksum: 1, loot: { gold: 0, energy: 0 }, inputCount: 0 });
+  await s.dbB.set(PATHS.result(s.code, key, 'uid-b'), { stars: 3, percent: 100, ticks: 10, checksum: 1, loot: { gold: 0, energy: 0 }, inputCount: 0 });
   await run(s, 5, []);
   const v = await s.dbA.get(PATHS.verdict(s.code, key));
   assertEqual(v.ok, false, 'als falsch erkannt');

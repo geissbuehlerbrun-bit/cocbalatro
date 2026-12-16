@@ -167,24 +167,68 @@ export function encodeInput(i, uid) {
 }
 
 /**
- * Eingaben aus Firebase (Objekt mit push-Schlüsseln) in Reihenfolge.
+ * Eingaben aus Firebase (Objekt mit push-Schlüsseln) in Reihenfolge, ohne
+ * Herzschläge (kind 'clock') und ohne Eingaben, die beim Partner zu spät
+ * ankamen (skip: deren push-Schlüssel).
  * @param {Record<string, any> | null} raw
+ * @param {Set<string> | Record<string, any> | null} [skip]
  * @returns {import('../core/battle.js').BattleInput[]}
  */
-export function decodeInputs(raw) {
-  return Object.keys(raw ?? {}).sort().map((k) => {
-    const v = /** @type {any} */ (raw)[k];
-    /** @type {any} */
-    const i = { kind: v.kind, playerId: v.playerId, seq: v.seq, tick: v.tick, execTick: v.execTick };
-    if (v.kind === 'deploy') Object.assign(i, { type: v.type, cellX: v.cellX, cellY: v.cellY });
-    return i;
-  });
+export function decodeInputs(raw, skip = null) {
+  const late = skip instanceof Set ? skip : new Set(Object.keys(skip ?? {}));
+  return Object.keys(raw ?? {}).sort().filter((k) => !late.has(k)).map((k) => decodeInput(/** @type {any} */ (raw)[k]))
+    .filter((i) => i !== null);
 }
 
-/** Ergebnis für Firebase. @param {any} result @param {number} inputCount */
-export function encodeResult(result, inputCount) {
+/**
+ * Eine Eingabe aus Firebase (null bei Herzschlag oder Unsinn).
+ * @param {any} v
+ * @returns {import('../core/battle.js').BattleInput | null}
+ */
+export function decodeInput(v) {
+  if (!v || (v.kind !== 'deploy' && v.kind !== 'surrender')) return null;
+  /** @type {any} */
+  const i = { kind: v.kind, playerId: v.playerId, seq: v.seq, tick: v.tick, execTick: v.execTick };
+  if (v.kind === 'deploy') Object.assign(i, { type: v.type, cellX: v.cellX, cellY: v.cellY });
+  return i;
+}
+
+/** Herzschlag für dieselbe Liste wie die Eingaben. @param {number} tick @param {number} playerId @param {string} uid */
+export function encodeClock(tick, playerId, uid) {
+  return { uid, kind: 'clock', playerId, tick };
+}
+
+/**
+ * Ergebnis für Firebase (pro Spieler).
+ * @param {any} result @param {number} inputCount eigene Eingaben
+ * @param {number[]} [hashes] Zustands-Prüfsummen alle hashEveryTicks Ticks
+ */
+export function encodeResult(result, inputCount, hashes = []) {
   return {
     stars: result.stars, percent: result.percent, ticks: result.ticksUsed, checksum: result.checksum,
-    loot: { gold: result.loot?.gold ?? 0, energy: result.loot?.energy ?? 0 }, inputCount,
+    loot: { gold: result.loot?.gold ?? 0, energy: result.loot?.energy ?? 0 }, inputCount, hashes: JSON.stringify(hashes),
   };
+}
+
+/**
+ * Erster Tick, an dem zwei Prüfsummen-Listen abweichen (null = gleich).
+ * Liste i gehört zu Tick (i + 1) × hashEveryTicks.
+ * @param {number[]} a @param {number[]} b
+ * @returns {{from: number, to: number} | null} Desync zwischen diesen Ticks
+ */
+export function firstDesync(a, b) {
+  const every = CONFIG.net.hashEveryTicks;
+  const n = Math.min(a.length, b.length);
+  for (let i = 0; i < n; i++) if (a[i] !== b[i]) return { from: i * every, to: (i + 1) * every };
+  return null;
+}
+
+/** Prüfsummen aus einem gemeldeten Ergebnis. @param {any} reported @returns {number[]} */
+export function decodeHashes(reported) {
+  try {
+    const h = JSON.parse(reported?.hashes ?? '[]');
+    return Array.isArray(h) ? h.filter((x) => Number.isInteger(x)) : [];
+  } catch {
+    return [];
+  }
 }

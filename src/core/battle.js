@@ -120,13 +120,32 @@ export function queueDeploy(battle, input) {
 }
 
 /**
- * Aufgeben: beendet den Kampf im aktuellen Tick.
+ * Aufgeben: beendet den Kampf im aktuellen Tick bzw. (Lockstep, 2vs2) erst
+ * nach der Verzögerung, damit der Partner es rechtzeitig erfährt.
  * @param {FullBattle} battle
  * @param {number} playerId
+ * @param {number} [delay] Ticks bis zur Ausführung
  */
-export function surrender(battle, playerId) {
+export function surrender(battle, playerId, delay = 0) {
   if (battle.ended) return;
-  addInput(battle, { kind: 'surrender', playerId, tick: battle.tick, execTick: battle.tick });
+  addInput(battle, { kind: 'surrender', playerId, tick: battle.tick, execTick: battle.tick + delay });
+}
+
+/**
+ * Eingabe eines Partners übernehmen (Lockstep): ohne erneute Prüfung von
+ * Vorrat und Feld – das entscheidet processInputs beim Ausführen für alle
+ * Geräte gleich. Zu spät ist sie, wenn ihr Tick schon gerechnet wurde.
+ * @param {FullBattle} battle
+ * @param {BattleInput} input
+ * @returns {{ok: true} | {ok: false, late: boolean, reason: string}}
+ */
+export function acceptInput(battle, input) {
+  if (!Number.isInteger(input.execTick) || !Number.isInteger(input.seq)) return { ok: false, late: false, reason: 'Ungültige Eingabe.' };
+  if (battle.ended || input.execTick < battle.tick) return { ok: false, late: true, reason: 'Eingabe kam zu spät.' };
+  const full = { ...input };
+  battle.inputs.push(full);
+  battle.pending.push({ ...full });
+  return { ok: true };
 }
 
 /**

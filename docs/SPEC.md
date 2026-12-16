@@ -292,6 +292,15 @@ der Gegenseite ist bis zur Sperre geheim (auch für die Datenbank-Regeln).
 Kampfphasen beginnen mit 8 s Vorlauf (Zwischenkarte + Countdown), in dem die
 Match-Uhr steht.
 
+Netz-Match 2vs2 (Prompt 21, docs/NETZWERK.md): Bau-Aktionen beider Partner
+gehen an den Host; Sperren beim Verschieben (verfallen nach 10 s), Partner-
+Cursor (≤ 5/s), Schnell-Chat mit 6 Nachrichten. Kämpfe im Lockstep: Befehl
+bei Tick + 5, Herzschlag alle 2 Ticks in derselben Liste; Tick T erst, wenn
+der Partner T − 4 gemeldet hat, sonst warten («Warte auf Partner …» nach
+1 s). Zu späte Befehle werden verworfen und gemeldet. Beide melden ihre
+Prüfsumme; der Host rechnet nach (sein Ergebnis gilt) und schreibt bei
+Abweichung einen Desync-Bericht mit dem Tick-Bereich.
+
 ## 13 Balancing-Zielwerte
 
 Startarmee vs. Kobold-Lager A1: 60–80 % · PvP-Schnitt 40–60 % · 3 Sterne im

@@ -472,6 +472,18 @@ export const CONFIG = deepFreeze({
     battleLeadSeconds: 8, // Kampfphasen: Uhr steht so lange (Zwischenkarte + Countdown), wie im Einzelspieler
     flushMs: 100, // Host schreibt geänderte Zustände höchstens so oft
     botDifficulty: 'mittel', // Fake-Gegner ?fake=1: Angriff wie diese KI-Stufe
+    // 2vs2 im Netz (Prompt 21)
+    heartbeatTicks: 2, // Lockstep: «Herzschlag» {kind: 'clock', tick} so oft
+    hashEveryTicks: 20, // Zustands-Prüfsumme für den Desync-Bericht so oft
+    resultWaitSeconds: 6, // Host wartet so lange auf das Ergebnis des Partners
+    lockSeconds: 10, // Sperre eines Gebäudes beim Verschieben verfällt danach
+    cursorPerSecond: 5, // Partner-Cursor: höchstens so viele Updates
+    cursorShowSeconds: 3, // Partner-Cursor verschwindet, wenn so lange nichts kommt
+    pingSeconds: 3, // Ping im Kampf so lange sichtbar
+    pingKinds: ['Hier angreifen', 'Vorsicht'],
+    chatBubbleSeconds: 4,
+    quickChat: ['Ich baue Verteidigung', 'Ich bilde Truppen aus', 'Spar Energie!', 'Mauern upgraden?', 'Bereit!', 'Warte kurz'],
+    lagOptionsMs: [0, 150, 400], // Entwicklermenü: künstliche Verzögerung aller Netz-Nachrichten
   },
 
   // SPEC 13 – Balancing-Zielwerte (für Bot-Tests in tools/)

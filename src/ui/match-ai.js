@@ -101,14 +101,23 @@ function must(r) {
  * @param {number} sideId
  * @param {string} strategy
  * @param {(m: any, action: any) => {ok: boolean, reason?: string, match?: any}} [apply]
+ * @param {{armyOnly?: boolean}} [o] armyOnly: nur Truppen ausbilden/entlassen (Bot als Partner eines Menschen, 2vs2)
  * @returns {any} neues Match
  */
-export function aiBuild(match, sideId, strategy, apply) {
+export function aiBuild(match, sideId, strategy, apply, o = {}) {
   let m = match;
   const player = m.sides[sideId].players[0];
   const run = apply ?? ((/** @type {any} */ mm, /** @type {any} */ a) => applyAction(mm, player, a));
   const rng = aiRng(m.seed, `bau-${m.ante}-${m.phase}`);
   const t = m.sides[sideId].tutorial;
+  if (o.armyOnly) {
+    for (const a of planBuild(m.sides[sideId].village, m.sides[sideId].army, strategy, rng)) {
+      if (a.type !== 'train' && a.type !== 'dismiss') continue;
+      const r = run(m, { ...a, sideId });
+      if (r.ok) m = r.match;
+    }
+    return m;
+  }
   if (m.ante === 1 && m.phase === 'buildA') {
     if (!t.kanone) m = must(run(m, { type: 'tutorialPlaceCannon', sideId }));
     if (!m.sides[sideId].tutorial.upgrade) m = must(run(m, { type: 'tutorialUpgradeCannon', sideId }));

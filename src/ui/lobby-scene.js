@@ -17,7 +17,8 @@ import { hitRoom, renderRoom, shareCode } from './lobby-room.js';
 import { startNetSession } from './net-session.js';
 import { drawCreate, drawMenu } from './lobby-draw.js';
 import { NetMatchHost } from '../net/net-match.js';
-import { connect, connectFake, fakeCount, hasFirebase } from '../net/net.js';
+import { connect, fakeCount, hasFirebase } from '../net/net.js';
+import { spawnBot } from './bot-spawn.js';
 import { FakePlayers } from '../net/fake-players.js';
 import {
   canStart, createRoom, joinRoom, keepPresence, leaveRoom, loadName, normalizeCode, saveName, startRoom, switchSide, watchRoom,
@@ -58,7 +59,7 @@ export class LobbyScene {
     this.stops = [];
     /** @type {import('./lobby-room.js').RoomHits | null} */
     this.hits = null;
-    this.fakes = new FakePlayers(fakeCount(), connectFake);
+    this.fakes = new FakePlayers(fakeCount(), spawnBot);
     this.error = '';
     this.invite = '';
     this.busyText = '';
@@ -201,7 +202,7 @@ export class LobbyScene {
     }
     const before = this.room;
     this.room = room;
-    if (room.meta.state === 'playing' && room.meta.mode === '1v1' && !this.session && !this.launching) this.launch(room);
+    if (room.meta.state === 'playing' && !this.session && !this.launching) this.launch(room);
     if (before && before.meta.hostId !== db.uid && room.meta.hostId === db.uid && room.meta.state === 'lobby') this.toasts.show('Du bist jetzt Host.', false);
   }
 
@@ -226,10 +227,9 @@ export class LobbyScene {
     this.close();
   }
 
-  /** Host: Match anlegen (NetMatchHost schreibt meta + match). Nur 1vs1. */
+  /** Host: Match anlegen (NetMatchHost schreibt meta + match), 1vs1 und 2vs2. */
   async start() {
     const db = /** @type {import('../net/db.js').NetDb} */ (this.db);
-    if (this.room?.meta.mode !== '1v1') { this.toasts.show('2 gegen 2 im Netz folgt bald.'); return; }
     const host = new NetMatchHost(db, this.code);
     const r = await startRoom(db, this.code, (meta, players) => host.start(meta, players))
       .catch((err) => ({ ok: false, reason: `Netzwerkfehler: ${err.message ?? err}` }));
@@ -242,7 +242,7 @@ export class LobbyScene {
     this.launching = true;
     try {
       this.session = await startNetSession(this.scenes, {
-        db: /** @type {any} */ (this.db), room, host: this.netHost, botDbs: this.fakes.bots.map((b) => b.db),
+        db: /** @type {any} */ (this.db), room, host: this.netHost,
         onLeave: () => { this.session = null; this.netHost = null; this.scenes.go('lobby'); this.leave(); },
       });
     } catch (err) {

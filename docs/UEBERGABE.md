@@ -18,7 +18,7 @@ Für alle, die mit Claude Code an Kobold-Raid weiterbauen. Claude liest zuerst
 
 ## Prüfen
 
-- `npm test` – alle Tests (muss «Alle 18 Testdateien bestanden.» melden)
+- `npm test` – alle Tests (muss «Alle 19 Testdateien bestanden.» melden)
 - `npm run check` – Konfiguration
 - `npm run layouts` – Kobold-Layouts im Zielbereich
 - `npm run bots` – 1000 Bot-Matches, schreibt `docs/balance-report.md` (~40 s)
@@ -26,7 +26,8 @@ Für alle, die mit Claude Code an Kobold-Raid weiterbauen. Claude liest zuerst
   Titel → «Einzelspieler» (Match gegen die KI). Sandbox erscheint erst im
   Entwicklermodus: 5× aufs Logo tippen. Dort «Pfad-Test», «Kampf-Test»
   (→ «Echter Kampf ▶»), «Galerie» (mit Knopf «Effekte»), «Bauphase testen».
-- Mehrspieler-Lobby allein testen: `index.html?fake=3` → «Mehrspieler» (Bots treten bei).
+- Mehrspieler allein testen: `index.html?fake=3` → «Mehrspieler» → Raum «2 gegen 2» → Starten (drei Bots, je in einem Worker, spielen mit).
+- Künstlicher Lag: Entwicklermodus (5× aufs Logo) → Einstellungen → «Netz-Lag» 0 / 150 / 400 ms.
 - Firebase-Regeln im Emulator: siehe `docs/FIREBASE.md`, «Regeln lokal prüfen».
 
 ## Was fertig ist
@@ -45,7 +46,7 @@ Für alle, die mit Claude Code an Kobold-Raid weiterbauen. Claude liest zuerst
 | Titel, Optionen, Zwischenkarten, Match-Ende, Einstellungen | `src/ui/title-scene.js`, `src/ui/match-*-scene.js`, `src/ui/settings-scene.js` |
 | Mehrspieler-Unterbau: Firebase-Wrapper, Speicher-Nachbau, Räume, Anwesenheit, Server-Zeit, Fake-Spieler | `src/net/`, `database.rules.json`, `docs/FIREBASE.md` |
 | Lobby (Name, Raum erstellen/beitreten mit Kachel-Tastatur, Teams, Starten, Teilen) | `src/ui/lobby-*.js` |
-| Netz-Match 1vs1: Host-Autorität, Client, Fake-Bot, Ablauf in `docs/NETZWERK.md` | `src/net/net-*.js`, `src/ui/net-*.js` |
+| Netz-Match 1vs1 und 2vs2: Host-Autorität, Client, Lockstep, Team (Sperren, Cursor, Chat, Pings), Fake-Bots in Workern, Ablauf in `docs/NETZWERK.md` | `src/net/*.js`, `src/ui/net-*.js`, `src/ui/build-coop.js`, `src/ui/battle-coop.js`, `src/ui/bot-*.js` |
 | Debug-Szenen und Galerie | `src/ui/` |
 
 ## Offen
@@ -54,7 +55,6 @@ Für alle, die mit Claude Code an Kobold-Raid weiterbauen. Claude liest zuerst
   (84 %), masse und luft zu selten; 3-Sterne-Quote im PvP 40 % (Ziel < 15 %);
   Heiler, Greif und Steingolem werden von den Bots nie gebaut, weil Matches vor
   Kaserne 5–6 enden.
-- **Noch nicht gebaut**: 2vs2 im Netz (Lockstep-Kämpfe mit gemeinsamer Armee, Pings), Host-Übernahme
-  mitten im Match, Sound (`src/audio/`).
+- **Noch nicht gebaut**: Host-Übernahme mitten im Match, Sound (`src/audio/`).
 - **Firebase**: `src/net/firebase-config.js` ausfüllen und Regeln hochladen (`docs/FIREBASE.md`);
   bis dahin läuft der Mehrspieler im Offline-Testmodus (ein Tab).

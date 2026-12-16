@@ -71,7 +71,7 @@ Was die Regeln erlauben:
 - Aktionen liest nur der Host; Kampf-Eingaben und -Ergebnisse nur für die eigene Seite.
 
 Bei jeder Änderung an `database.rules.json` diesen Schritt wiederholen.
-**Wichtig (Prompt 20):** Die Regeln wurden fürs Netz-Match geändert. Bitte neu einfügen und veröffentlichen.
+**Wichtig (Prompt 21):** Die Regeln wurden für 2vs2 erweitert (Sperren, Cursor, Chat, Pings, Ergebnis pro Spieler). Bitte neu einfügen und veröffentlichen.
 `database.rules.json` wird mit `node tools/make-rules.mjs` erzeugt. Bitte dort ändern, nicht in der JSON-Datei.
 
 ## 6. Domain freigeben
@@ -86,6 +86,8 @@ Läuft das Spiel auf einer eigenen Adresse (z. B. GitHub Pages `name.github.io`)
 
 ## Testen ohne zweites Gerät: `?fake=N`
 Mit `?fake=1` spielt ein Bot im Raum «1 gegen 1» das ganze Match mit (bauen, Bereit, angreifen).
+Mit `?fake=3` und «2 gegen 2» spielen drei Bots: der Partner und die beiden Gegner, jeder in einem eigenen Web-Worker.
+Mit Firebase meldet sich jeder Worker als eigener anonymer Benutzer an.
 An die Adresse `?fake=2` anhängen (z. B. `index.html?fake=3`): Nach dem Erstellen
 oder Beitreten treten bis zu 3 Bots dem Raum bei. Ein Tipp auf eine Bot-Zeile
 trennt bzw. verbindet ihn (grauer/grüner Punkt). Mit Firebase hat jeder Bot

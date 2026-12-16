@@ -3,7 +3,7 @@
  * Nur Ganzzahlen.
  */
 import { CONFIG } from '../config.js';
-import { checksum } from './hash.js';
+import { checksum, fnv1a } from './hash.js';
 import { splitKoboldLoot } from './economy.js';
 
 /** @typedef {import('./battle-state.js').Battle} Battle */
@@ -124,4 +124,19 @@ export function buildResult(battle) {
     buildings: battle.buildings.map((b) => [b.id, b.hp100, b.alive]),
   });
   return { ...core, checksum: sum };
+}
+
+/**
+ * Kurze Prüfsumme des laufenden Kampfs (Tick, Truppen, Gebäude-HP, Vorrat).
+ * Netz: alle CONFIG.net.hashEveryTicks festgehalten, damit der Host bei
+ * einem Desync den Tick findet, ab dem zwei Geräte auseinanderliefen.
+ * @param {Battle & {reserve: Record<string, number>}} battle
+ * @returns {number}
+ */
+export function stateHash(battle) {
+  let h = fnv1a(`t${battle.tick}`);
+  for (const t of battle.troops) h = fnv1a(`${t.id},${t.x},${t.y},${t.hp100};`, h);
+  for (const b of battle.buildings) h = fnv1a(`${b.hp100};`, h);
+  for (const k of Object.keys(battle.reserve).sort()) h = fnv1a(`${k}${battle.reserve[k]};`, h);
+  return h;
 }

@@ -11,12 +11,17 @@
  *                 Replay des gegnerischen Angriffs aus dessen Eingaben
  *   Ende        → Match-Ende-Bildschirm
  * Läuft auf dem Gerät auch der Host oder ein Fake-Bot, tickt er hier mit.
+ * 2vs2 (Prompt 21): Kämpfe laufen im Lockstep mit dem Partner
+ * (src/net/lockstep.js), dazu Pings; in der Bauphase Sperren, Partner-Cursor,
+ * Bereit-Anzeige und Schnell-Chat (build-coop.js, src/net/team.js).
  */
 import { CONFIG } from '../config.js';
 import { BUILD_PHASES, readyAllowed } from '../core/match-phases.js';
 import { battleKey, battleKind, pvpParams, raidParams } from '../net/match-sync.js';
 import { KOBOLD_LAYOUTS } from '../../data/kobold-layouts.js';
-import { NetInputSink } from './input-sink.js';
+import { Lockstep } from '../net/lockstep.js';
+import { PingLink, TeamLink } from '../net/team.js';
+import { BuildCoop } from './build-coop.js';
 
 /**
  * @typedef {object} NetControllerOptions
@@ -25,6 +30,7 @@ import { NetInputSink } from './input-sink.js';
  * @property {import('../net/net-match.js').NetMatchHost | null} [host]
  * @property {Array<{tick: () => void}>} [extras] Fake-Bots
  * @property {string} [opponentName]
+ * @property {(msg: string) => void} [toast]  kurze Meldung in der aktuellen Szene
  */
 
 export class NetMatchController {
@@ -35,6 +41,11 @@ export class NetMatchController {
     this.host = o.host ?? null;
     this.extras = o.extras ?? [];
     this.opponentName = o.opponentName ?? 'Gegner';
+    this.toast = o.toast ?? (() => {});
+    /** @type {TeamLink | null} 2vs2: Sperren, Cursor, Chat */
+    this.team = null;
+    /** @type {{lock: Lockstep, pings: PingLink | null} | null} laufender Kampf */
+    this.active = null;
     this.phaseKey = '';
     this.ended = false;
     /** @type {any} geladene Snapshots der laufenden Ante */
@@ -117,21 +128,46 @@ export class NetMatchController {
     }));
   }
 
+  /** Mitspieler im eigenen Team (leer im 1vs1). */
+  partners() {
+    return this.client.partners();
+  }
+
   /**
-   * Kampf-Szene mit Netz-Eingaben; meldet das Ergebnis, sobald der Kampf endet.
+   * Kampf-Szene mit Netz-Eingaben (Lockstep mit dem Partner, im 1vs1 allein);
+   * meldet Ergebnis + Prüfsummen, sobald der Kampf endet.
    * @param {string} key @param {any} setup
    */
   battle(key, setup) {
-    /** @type {NetInputSink | null} */
-    let sink = null;
+    const c = this.client;
+    this.stopBattle();
+    const partners = this.partners();
+    const coop = partners.length > 0;
+    const pings = coop ? new PingLink(c.db, c.code, key).listen() : null;
+    /** @type {Lockstep | null} */
+    let lock = null;
     this.view.battle({
-      ...setup, playerId: this.client.playerId, color: CONFIG.net.sideColors[this.client.side],
-      makeSink: (/** @type {any} */ b, /** @type {number} */ id) => (sink = new NetInputSink(b, id, this.client, key)),
+      ...setup, playerId: c.playerId, color: CONFIG.net.sideColors[c.side],
+      coop: coop ? { players: [c, ...partners].sort((a, b) => a.slot - b.slot).map((p) => p.playerId), pings, uid: c.uid } : undefined,
+      makeSink: (/** @type {any} */ b, /** @type {number} */ id) => {
+        lock = new Lockstep({ db: c.db, code: c.code, key, battle: b, playerId: id, partners, isGone: (uid) => c.isGone(uid) }).start();
+        lock.onLate = (msg) => this.toast(msg);
+        this.active = { lock, pings };
+        return lock;
+      },
       onEnd: (/** @type {any} */ rec) => {
         this.record(rec);
-        this.client.report(key, rec, sink?.sent ?? 0).catch((err) => console.warn('Ergebnis melden:', err));
+        c.report(key, rec, { sent: lock?.sent ?? 0, hashes: lock?.hashes ?? [] }).catch((err) => console.warn('Ergebnis melden:', err));
+        lock?.stop();
       },
     });
+  }
+
+  /** Listener des letzten Kampfs abmelden. */
+  stopBattle() {
+    this.active?.lock.stop();
+    this.active?.pings?.stop();
+    this.active = null;
   }
 
   /** @param {any[]} cards @param {() => void} then */
@@ -152,10 +188,16 @@ export class NetMatchController {
 
   // --- Bauphasen ---
 
-  /** Host-Schnittstelle der Bau-Szene: alles über den Client. */
+  /** Host-Schnittstelle der Bau-Szene: alles über den Client (2vs2: mit Partner-Funktionen). */
   buildHost() {
     const c = this.client;
+    const partners = this.partners();
+    if (partners.length > 0 && !this.team) this.team = new TeamLink(c.db, c.code, c.side).listen();
+    const coop = this.team
+      ? new BuildCoop({ team: this.team, color: CONFIG.net.sideColors[c.side], slot: c.slot, playerId: c.playerId, partners })
+      : null;
     return {
+      coop,
       playerId: c.playerId,
       events: [],
       get match() { return c.match; },
@@ -275,6 +317,8 @@ export class NetMatchController {
   /** Alles beenden (Menü, Verlassen). */
   stop() {
     this.ended = true;
+    this.stopBattle();
+    this.team?.stop();
     this.host?.stop();
     this.client.stop();
   }

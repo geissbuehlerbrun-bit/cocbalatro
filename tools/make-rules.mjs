@@ -23,6 +23,8 @@ const IN = (/** @type {string[]} */ phases) => `(${phases.map((p) => `${PHASE} =
 const OK = `${AUTH} && ${MEMBER} && ${FRESH}`;
 const HOST_OK = `${AUTH} && ${HOST} && ${FRESH}`;
 const OWN_BATTLE = `$battleKey.endsWith('_' + ${MY_SIDE})`;
+const SAME_SIDE = `${MY_SIDE} + '' === $side`;
+const LOCK_MS = CONFIG.net.lockSeconds * 1000;
 const EXPIRED = (/** @type {string} */ d) => `${d}.child('meta/createdAt').val() < now - ${TTL}`;
 
 const rules = {
@@ -62,6 +64,7 @@ const rules = {
             connected: { '.validate': 'newData.isBoolean()' },
             lastSeen: { '.validate': 'newData.isNumber()' },
             color: { '.validate': "newData.val() === 'blau' || newData.val() === 'rot'" },
+            bot: { '.validate': 'newData.isBoolean()' }, // Fake-Spieler (?fake=N)
             $other: { '.validate': false },
           },
         },
@@ -106,25 +109,72 @@ const rules = {
           '.read': OK,
           $battleKey: {
             inputs: {
+              // Befehle und Herzschläge (Lockstep) in derselben Liste
               $id: {
                 '.write': `${OK} && !data.exists() && ${OWN_BATTLE}`,
-                '.validate': "newData.hasChildren(['uid', 'kind', 'playerId', 'seq', 'tick', 'execTick']) && newData.child('uid').val() === auth.uid"
-                  + " && (newData.child('kind').val() === 'deploy' || newData.child('kind').val() === 'surrender')"
-                  + " && newData.child('tick').isNumber() && newData.child('execTick').isNumber()",
+                '.validate': "newData.hasChildren(['uid', 'kind', 'playerId', 'tick']) && newData.child('uid').val() === auth.uid"
+                  + " && newData.child('tick').isNumber() && (newData.child('kind').val() === 'clock'"
+                  + " || ((newData.child('kind').val() === 'deploy' || newData.child('kind').val() === 'surrender')"
+                  + " && newData.child('seq').isNumber() && newData.child('execTick').isNumber()))",
               },
             },
-            result: {
-              '.write': `${OK} && !data.exists() && ${OWN_BATTLE}`,
-              '.validate': "newData.hasChildren(['stars', 'percent', 'ticks', 'checksum'])",
+            // Ergebnis pro Spieler (2vs2: beide Partner), nur einmal
+            results: {
+              $uid: {
+                '.write': `${OK} && $uid === auth.uid && !data.exists() && ${OWN_BATTLE}`,
+                '.validate': "newData.hasChildren(['stars', 'percent', 'ticks', 'checksum'])",
+              },
+            },
+            // Lockstep: beim Partner zu spät angekommene Befehle
+            late: {
+              $id: {
+                '.write': `${OK} && !data.exists() && ${OWN_BATTLE}`,
+                '.validate': "newData.hasChildren(['uid', 'from', 'tick']) && newData.child('uid').val() === auth.uid",
+              },
             },
             verdict: { '.write': HOST_OK },
           },
         },
+        // 2vs2: nur das eigene Team
         pings: {
-          '.read': OK,
-          $id: {
-            '.write': `${OK} && !data.exists()`,
-            '.validate': "newData.hasChildren(['uid', 'cellX', 'cellY', 'kind', 'at']) && newData.child('uid').val() === auth.uid",
+          $battleKey: {
+            '.read': `${OK} && ${OWN_BATTLE}`,
+            $id: {
+              '.write': `${OK} && !data.exists() && ${OWN_BATTLE}`,
+              '.validate': "newData.hasChildren(['uid', 'cellX', 'cellY', 'kind', 'at']) && newData.child('uid').val() === auth.uid"
+                + " && newData.child('kind').isNumber()",
+            },
+          },
+        },
+        locks: {
+          $side: {
+            '.read': `${OK} && ${SAME_SIDE}`,
+            $id: {
+              // frei, eigene oder abgelaufene Sperre
+              '.write': `${OK} && ${SAME_SIDE} && (!data.exists() || data.child('uid').val() === auth.uid`
+                + ` || data.child('at').val() < now - ${LOCK_MS})`,
+              '.validate': "newData.hasChildren(['uid', 'at']) && newData.child('uid').val() === auth.uid"
+                + " && newData.child('at').isNumber() && newData.child('at').val() < now + 60000",
+            },
+          },
+        },
+        cursors: {
+          $side: {
+            '.read': `${OK} && ${SAME_SIDE}`,
+            $uid: {
+              '.write': `${OK} && ${SAME_SIDE} && $uid === auth.uid`,
+              '.validate': "newData.hasChildren(['x', 'y', 'at']) && newData.child('x').isNumber() && newData.child('y').isNumber()",
+            },
+          },
+        },
+        chat: {
+          $side: {
+            '.read': `${OK} && ${SAME_SIDE}`,
+            $id: {
+              '.write': `${OK} && ${SAME_SIDE} && !data.exists()`,
+              '.validate': "newData.hasChildren(['uid', 'msg', 'at']) && newData.child('uid').val() === auth.uid"
+                + ` && newData.child('msg').isNumber() && newData.child('msg').val() >= 0 && newData.child('msg').val() < ${CONFIG.net.quickChat.length}`,
+            },
           },
         },
         $other: { '.validate': false },

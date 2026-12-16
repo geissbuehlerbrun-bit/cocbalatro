@@ -5,9 +5,9 @@
  *   sink.deploy({type, cellX, cellY})  → Truppe absetzen
  *   sink.surrender()                   → Aufgeben
  * Im Einzelspieler führt LocalInputSink den Befehl sofort im eigenen Kampf
- * aus (queueDeploy rechnet tick + Lockstep-Verzögerung). Im Netzwerk wird
- * später ein NetInputSink dieselben Befehle {Truppe, Feld, Tick} an die
- * anderen senden und sie erst beim gemeinsamen Ausführungs-Tick einreihen.
+ * aus (queueDeploy rechnet tick + Lockstep-Verzögerung). Im Netz ist der
+ * Sink ein Lockstep (src/net/lockstep.js): er sendet dieselben Befehle
+ * {Truppe, Feld, Tick} und hat zusätzlich tryStep() (Tor) und waiting.
  */
 import { queueDeploy, surrender } from '../core/battle.js';
 
@@ -22,6 +22,8 @@ import { queueDeploy, surrender } from '../core/battle.js';
  * @typedef {object} InputSink
  * @property {(cmd: DeployCommand) => {ok: boolean, reason?: string}} deploy
  * @property {() => void} surrender
+ * @property {(stepFn: () => void) => boolean} [tryStep]  Netz: Tick nur rechnen, wenn das Lockstep-Tor offen ist
+ * @property {boolean} [waiting]  Netz: wartet schon länger auf den Partner
  */
 
 /** Einzelspieler: Befehle gehen direkt in den lokalen Kampf. */
@@ -44,42 +46,5 @@ export class LocalInputSink {
 
   surrender() {
     surrender(this.battle, this.playerId);
-  }
-}
-
-/**
- * Netz-Match (Prompt 20): Befehle gehen sofort in den eigenen Kampf (im
- * 1vs1 greift jeder allein an, kein Lockstep nötig) und werden laufend nach
- * battles/{key}/inputs geschrieben – für Replays und zum Nachrechnen.
- */
-export class NetInputSink extends LocalInputSink {
-  /**
-   * @param {ReturnType<typeof import('../core/battle.js').createBattle>} battle
-   * @param {number} playerId
-   * @param {{uploadInputs: (key: string, inputs: any[], from: number) => number}} client
-   * @param {string} key Kampf-Schlüssel
-   */
-  constructor(battle, playerId, client, key) {
-    super(battle, playerId);
-    this.client = client;
-    this.key = key;
-    /** schon hochgeladene Eingaben */
-    this.sent = 0;
-  }
-
-  /** @param {DeployCommand} cmd */
-  deploy(cmd) {
-    const r = super.deploy(cmd);
-    this.upload();
-    return r;
-  }
-
-  surrender() {
-    super.surrender();
-    this.upload();
-  }
-
-  upload() {
-    this.sent = this.client.uploadInputs(this.key, this.battle.inputs, this.sent);
   }
 }

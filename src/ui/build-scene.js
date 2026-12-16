@@ -89,11 +89,13 @@ export class BuildScene {
   }
 
   /**
-   * @param {{host?: import('./action-sink.js').LocalMatchHost, managed?: boolean, onMenu?: () => void}} [params]
-   *   managed: Teil eines Matches (Match-Controller): kein Sandbox-Bot, kein Phasenende-Bild
+   * @param {{host?: import('./action-sink.js').LocalMatchHost, managed?: boolean, onMenu?: () => void,
+   *   coop?: import('./build-coop.js').BuildCoop | null}} [params]
+   *   managed: Teil eines Matches (Match-Controller): kein Sandbox-Bot, kein Phasenende-Bild; coop: 2vs2-Partner
    */
   enter(params = {}) {
     this.host = params.host ?? createSandboxHost();
+    this.coop = params.coop ?? null;
     this.managed = Boolean(params.managed);
     this.onMenu = params.onMenu ?? null;
     /** @type {number[]} */
@@ -137,17 +139,13 @@ export class BuildScene {
     this.placer.cancel();
   }
 
-  get village() {
-    return this.host.side.village;
-  }
+  get village() { return this.host.side.village; }
 
   get myReady() {
     return Boolean(this.host.side.ready[String(this.host.playerId)]);
   }
 
-  get running() {
-    return this.host.match.phase === this.startPhase;
-  }
+  get running() { return this.host.match.phase === this.startPhase; }
 
   secondsLeft() {
     const m = this.host.match;
@@ -157,6 +155,7 @@ export class BuildScene {
   tick() {
     if (!this.running) return;
     this.host.tick();
+    this.coop?.tick(this);
     watchTutorial(this);
     // Bot: wird bereit, kurz nachdem der Spieler bereit ist
     if (this.myReady && this.botAt && performance.now() >= this.botAt) {
@@ -253,13 +252,12 @@ export class BuildScene {
   }
 
   /** @param {{x: number, y: number, deltaY: number}} e */
-  onWheel(e) {
-    this.renderer.camera.onWheel(e);
-  }
+  onWheel(e) { this.renderer.camera.onWheel(e); }
 
   /** @param {import('./pointer.js').GamePointerEvent} e */
   onPointer(e) {
     if (e.type === 'down') unlockAudio();
+    if (this.coop?.handle(e, this)) return;
     const cam = this.renderer.camera;
     if (this.capture && e.id === this.capture.id) {
       this.capture.fn(e);
@@ -297,7 +295,7 @@ export class BuildScene {
         return;
       }
       const id = !p.active ? this.buildingAt(e.x, e.y) : 0;
-      if (id) {
+      if (id && !this.coop?.blocked(id, this)) {
         if (this.moveArmed && this.selection.includes(id)) { this.startMoving(id, e); return; }
         this.pending = { building: id, pointer: e.id, x: e.x, y: e.y, at: performance.now(), startEvent: e };
         return;
@@ -333,6 +331,7 @@ export class BuildScene {
   /** Halten erkannt: Gebäude (oder ausgewählte Reihe) aufnehmen. @param {number} id @param {any} e */
   startMoving(id, e) {
     const ids = this.selection.length > 1 && this.selection.includes(id) ? [id, ...this.selection.filter((x) => x !== id)] : [id];
+    if (this.coop && !this.coop.grab(ids, this)) return;
     this.selection = ids;
     this.moveArmed = false;
     this.placer.startMove(ids, { x: e.x, y: e.y });
@@ -386,9 +385,11 @@ export class BuildScene {
           if (b && b.x !== null && b.y !== null) drawRange(c, b.type, b.x, b.y);
         }
         p.drawOverlay(c);
+        this.coop?.drawWorld(c, vil, now);
       },
       over: (c) => this.particles.draw(c),
     });
     drawBuildHud(this, ctx, view, now);
+    this.coop?.drawHud(ctx, view, this.host.side, now);
   }
 }

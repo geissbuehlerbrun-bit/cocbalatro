@@ -1,6 +1,7 @@
 // Prüft database.rules.json im echten Firebase-Emulator (nicht Teil von npm test).
 // Anleitung: docs/FIREBASE.md, Abschnitt «Regeln lokal prüfen».
 // Teil 1: Lobby und Raum. Teil 2: Netz-Match 1vs1 mit echtem Host, Client und Bot.
+// Teil 3: 2vs2 (Sperren, Cursor, Chat, Pings, Ergebnisse pro Spieler, Herzschläge).
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
 import { readFileSync } from 'node:fs';
 const { createRoom, joinRoom, switchSide, startRoom, leaveRoom, keepPresence } = await import('../src/net/room.js');
@@ -56,7 +57,6 @@ await check('Bob schreibt match NICHT', assertFails(B.raw.ref(PATHS.matchPublic(
 await check('Bob überschreibt den Raum NICHT', assertFails(B.raw.ref(PATHS.room(code)).set({ meta: { hostId: 'bob' }, players: { bob: { name: 'b', connected: true, lastSeen: 1 } } })));
 await check('eigenes ready', assertSucceeds(B.raw.ref(PATHS.ready(code, 'bob')).set(true)));
 await check('fremdes ready NICHT', assertFails(B.raw.ref(PATHS.ready(code, 'cleo')).set(true)));
-await check('Ping', assertSucceeds(C.raw.ref(PATHS.pings(code)).push({ uid: 'cleo', cellX: 3, cellY: 4, kind: 'angriff', at: TS })));
 await ok('Anwesenheit (onDisconnect registrieren)', async () => { keepPresence(B, code); await sleep(200); });
 await check('Fünfter kommt nicht rein (voll)', (async () => { const r = await joinRoom(X, code, 'Mal'); if (r.ok) throw new Error('drin'); })());
 await ok('Bob geht', () => leaveRoom(B, code));
@@ -105,7 +105,10 @@ await check('Aktion als Text mit eigener uid', assertSucceeds(G.raw.ref(PATHS.ac
 await check('Aktion mit fremder uid NICHT', assertFails(G.raw.ref(PATHS.actions(c2)).push({ uid: 'hana', action: '{}', clientTs: TS })));
 await check('Input in eigenen Kampf', assertSucceeds(G.raw.ref(PATHS.inputs(c2, '9_lager_1')).push({ uid: 'gabi', kind: 'surrender', playerId: 3, seq: 9, tick: 1, execTick: 1 })));
 await check('Input in fremden Kampf NICHT', assertFails(G.raw.ref(PATHS.inputs(c2, '1_lager_0')).push({ uid: 'gabi', kind: 'surrender', playerId: 3, seq: 0, tick: 1, execTick: 1 })));
-await check('Ergebnis für Hanas Kampf NICHT', assertFails(G.raw.ref(PATHS.result(c2, '1_lager_0')).set({ stars: 3, percent: 100, ticks: 1, checksum: 1 })));
+await check('Ergebnis für Hanas Kampf NICHT', assertFails(G.raw.ref(PATHS.result(c2, '1_lager_0', 'gabi')).set({ stars: 3, percent: 100, ticks: 1, checksum: 1 })));
+await check('Ergebnis unter fremder uid NICHT', assertFails(G.raw.ref(PATHS.result(c2, '1_lager_1', 'hana')).set({ stars: 3, percent: 100, ticks: 1, checksum: 1 })));
+await check('Herzschlag (clock) in eigenen Kampf', assertSucceeds(G.raw.ref(PATHS.inputs(c2, '9_lager_1')).push({ uid: 'gabi', kind: 'clock', playerId: 3, tick: 4 })));
+await check('Befehl ohne execTick NICHT', assertFails(G.raw.ref(PATHS.inputs(c2, '9_lager_1')).push({ uid: 'gabi', kind: 'deploy', playerId: 3, tick: 4 })));
 await check('Urteil (verdict) schreibt nur der Host', assertFails(G.raw.ref(PATHS.verdict(c2, '1_lager_1')).set({ ok: true })));
 await check('Gabi baut im Raid: Host lehnt ab, Grund kommt an', (async () => {
   cG.send({ type: 'placeNew', building: 'mauer', x: 1, y: 1 });
@@ -135,6 +138,55 @@ await env.withSecurityRulesDisabled(async (ctx) => {
   await check('Snapshot der alten Ante bleibt lesbar', assertSucceeds(G.raw.ref(PATHS.snapshot(c2, 1, 0)).get()));
 });
 cH.stop(); cG.stop();
+
+console.log('Teil 3: 2vs2 im Team');
+const P = [net('t1'), net('t2'), net('t3'), net('t4')];
+let c3;
+await ok('2vs2-Raum', async () => { const r = await createRoom(P[0], { mode: '2v2', lives: 2, tutorial: 'kurz', name: 'T1' }); c3 = r.code; return r; });
+for (let i = 1; i < 4; i++) await ok(`T${i + 1} tritt bei`, () => joinRoom(P[i], c3, `T${i + 1}`));
+const pl = await P[0].get(PATHS.players(c3));
+const sideOf = (n) => pl[n.uid].side;
+const mate = P.find((n) => n !== P[0] && sideOf(n) === sideOf(P[0]));
+const foe = P.find((n) => sideOf(n) !== sideOf(P[0]));
+const s0 = sideOf(P[0]), s1 = 1 - s0;
+console.log(`    (Team ${s0}: t1 + ${mate.uid}, Gegner z. B. ${foe.uid})`);
+const lockP = (id) => PATHS.lock(c3, s0, id);
+await check('Sperre setzen', assertSucceeds(P[0].raw.ref(lockP(5)).set({ uid: 't1', at: Date.now() })));
+await check('Partner überschreibt frische Sperre NICHT', assertFails(mate.raw.ref(lockP(5)).set({ uid: mate.uid, at: Date.now() })));
+await check('Partner löscht fremde Sperre NICHT', assertFails(mate.raw.ref(lockP(5)).remove()));
+await check('Sperre unter fremder uid NICHT', assertFails(mate.raw.ref(lockP(6)).set({ uid: 't1', at: Date.now() })));
+await check('Partner liest Sperren', assertSucceeds(mate.raw.ref(PATHS.locks(c3, s0)).get()));
+await check('Gegner liest Sperren NICHT', assertFails(foe.raw.ref(PATHS.locks(c3, s0)).get()));
+await check('Gegner sperrt im fremden Team NICHT', assertFails(foe.raw.ref(lockP(7)).set({ uid: foe.uid, at: Date.now() })));
+await check('Eigene Sperre loslassen', assertSucceeds(P[0].raw.ref(lockP(5)).remove()));
+await env.withSecurityRulesDisabled(async (ctx) => { await ctx.database().ref(lockP(8)).set({ uid: 't1', at: Date.now() - 11000 }); });
+await check('Abgelaufene Sperre (über 10 s) darf der Partner übernehmen', assertSucceeds(mate.raw.ref(lockP(8)).set({ uid: mate.uid, at: Date.now() })));
+await check('Transaktion: Sperre nur einmal', (async () => {
+  const fn = (cur) => (cur ? undefined : { uid: 't1', at: Date.now() });
+  const a = await P[0].transaction(lockP(9), fn);
+  const b = await mate.transaction(lockP(9), (cur) => (cur ? undefined : { uid: mate.uid, at: Date.now() }));
+  if (!a.committed || b.committed) throw new Error(`a=${a.committed} b=${b.committed}`);
+})());
+await check('Eigener Cursor', assertSucceeds(P[0].raw.ref(PATHS.cursors(c3, s0) + '/t1').set({ x: 3.5, y: 4, at: Date.now() })));
+await check('Cursor des Partners schreiben NICHT', assertFails(P[0].raw.ref(PATHS.cursors(c3, s0) + '/' + mate.uid).set({ x: 1, y: 1, at: 1 })));
+await check('Gegner liest Cursor NICHT', assertFails(foe.raw.ref(PATHS.cursors(c3, s0)).get()));
+await check('Schnell-Chat', assertSucceeds(P[0].raw.ref(PATHS.chat(c3, s0)).push({ uid: 't1', msg: 2, at: Date.now() })));
+await check('Chat mit eigenem Text NICHT', assertFails(P[0].raw.ref(PATHS.chat(c3, s0)).push({ uid: 't1', msg: 'hallo', at: Date.now() })));
+await check('Chat-Nummer ausserhalb NICHT', assertFails(P[0].raw.ref(PATHS.chat(c3, s0)).push({ uid: 't1', msg: 99, at: Date.now() })));
+await check('Gegner liest Chat NICHT', assertFails(foe.raw.ref(PATHS.chat(c3, s0)).get()));
+const myKey = `1_lager_${s0}`, foeKey = `1_lager_${s1}`;
+await check('Ping im eigenen Kampf', assertSucceeds(mate.raw.ref(PATHS.pings(c3, myKey)).push({ uid: mate.uid, cellX: 3, cellY: 4, kind: 0, at: Date.now() })));
+await check('Partner liest Pings', assertSucceeds(P[0].raw.ref(PATHS.pings(c3, myKey)).get()));
+await check('Gegner liest Pings NICHT', assertFails(foe.raw.ref(PATHS.pings(c3, myKey)).get()));
+await check('Ping in fremden Kampf NICHT', assertFails(P[0].raw.ref(PATHS.pings(c3, foeKey)).push({ uid: 't1', cellX: 1, cellY: 1, kind: 1, at: Date.now() })));
+await check('Beide Partner melden ihr Ergebnis', (async () => {
+  const r = { stars: 1, percent: 50, ticks: 300, checksum: 7 };
+  await assertSucceeds(P[0].raw.ref(PATHS.result(c3, myKey, 't1')).set(r));
+  await assertSucceeds(mate.raw.ref(PATHS.result(c3, myKey, mate.uid)).set(r));
+})());
+await check('Ergebnis zweimal NICHT', assertFails(P[0].raw.ref(PATHS.result(c3, myKey, 't1')).set({ stars: 3, percent: 100, ticks: 1, checksum: 1 })));
+await check('«zu spät» melden', assertSucceeds(P[0].raw.ref(PATHS.late(c3, myKey) + '/k1').set({ uid: 't1', from: mate.uid, tick: 40 })));
+await check('«zu spät» im fremden Kampf NICHT', assertFails(P[0].raw.ref(PATHS.late(c3, foeKey) + '/k1').set({ uid: 't1', from: foe.uid, tick: 40 })));
 console.log(fail ? `${fail} FEHLER` : 'alle Regeln-Tests bestanden');
 await env.cleanup();
 process.exit(fail ? 1 : 0);

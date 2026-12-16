@@ -8,6 +8,10 @@
  *   - schreibt in der Sperre snapshots/{ante}/{side}
  *   - rechnet jedes gemeldete Kampfergebnis mit den Eingaben nach (in
  *     Stücken, BattleJobs); bei falscher Prüfsumme gilt sein Ergebnis
+ *   - 2vs2: wartet auf die Ergebnisse beider Partner (höchstens
+ *     resultWaitSeconds nach dem ersten). Weichen Prüfsummen ab, hält ein
+ *     Desync-Bericht fest, ab welchem Tick (Zustands-Prüfsummen alle
+ *     hashEveryTicks) ein Gerät vom Host-Ergebnis abwich
  * Alles, was der Host weiss, steht auch in Firebase: lädt er die Seite neu
  * oder übernimmt ein anderer, geht es mit resume() weiter.
  */
@@ -17,9 +21,10 @@ import { createBattle, loadInputs } from '../core/battle.js';
 import { BattleJobs } from '../ui/battle-jobs.js';
 import { PATHS } from './db.js';
 import {
-  battleKey, battleKind, battleLeadMs, decodeInputs, decodeState, encodePublic, encodeSide, joinMatch,
-  playerIdFor, pvpParams, raidParams, tickAt,
+  battleKey, battleKind, battleLeadMs, decodeHashes, decodeInputs, decodeState, encodePublic, encodeSide,
+  firstDesync, joinMatch, playerIdFor, pvpParams, raidParams, tickAt,
 } from './match-sync.js';
+import { recordHash } from './lockstep.js';
 
 /** Kampfphasen mit Vorlauf. */
 const BATTLE_PHASES = ['raidLager', 'raidFestung', 'pvp'];
@@ -34,7 +39,8 @@ export class NetMatchHost {
     this.db = db;
     this.code = code;
     this.jobs = o.jobs ?? new BattleJobs();
-    this.log = o.log ?? ((msg) => console.warn(`[Host ${code}] ${msg}`));
+    const out = o.log ?? ((/** @type {string} */ msg) => console.warn(`[Host ${code}] ${msg}`));
+    this.log = (/** @type {string} */ msg) => { this.reports.push(msg); out(msg); };
     /** @type {any} */
     this.match = null;
     this.startAt = 0;
@@ -50,6 +56,12 @@ export class NetMatchHost {
     this.watching = new Map();
     /** @type {Set<string>} schon verarbeitete Ergebnisse */
     this.checked = new Set();
+    /** @type {Map<string, {sideId: number, kind: any, reports: Record<string, any>, until: number}>} gesammelte Ergebnisse */
+    this.collecting = new Map();
+    /** @type {Record<string, any>} Spieler (verbunden?) */
+    this.players = {};
+    /** @type {string[]} Protokoll: Desync-Berichte, fehlende Ergebnisse */
+    this.reports = [];
     this.dirty = { pub: false, sides: new Set() };
     this.lastFlush = 0;
     this.stopped = false;
@@ -108,6 +120,7 @@ export class NetMatchHost {
 
   listen() {
     this.stops.push(this.db.onChildAdded(PATHS.actions(this.code), (key, value) => this.queue.push({ key, value })));
+    this.stops.push(this.db.onValue(PATHS.players(this.code), (v) => { this.players = v ?? {}; }));
   }
 
   stop() {
@@ -140,6 +153,7 @@ export class NetMatchHost {
     if (!this.match || this.stopped || this.match.phase === 'finished') return;
     this.jobs.work();
     while (this.queue.length > 0) this.handleAction(/** @type {{key: string, value: any}} */ (this.queue.shift()));
+    this.checkCollected();
     const before = `${this.match.ante}:${this.match.phase}`;
     const r = advance(this.match, Math.max(this.match.tick, tickAt(this.startAt, this.db.serverNow())));
     if (r.ok) this.match = r.match;
@@ -210,24 +224,55 @@ export class NetMatchHost {
       this.startAt += battleLeadMs();
       this.dirty.pub = true;
     }
+    this.collecting.clear();
     for (const side of m.sides) {
       const key = battleKey(m.ante, kind, side.sideId);
       if (m.pendingResults[String(side.sideId)]) continue;
-      this.watching.set(key, this.db.onValue(PATHS.result(this.code, key), (res) => {
-        if (res && !this.checked.has(key)) { this.checked.add(key); this.verify(key, side.sideId, kind, res); }
+      this.watching.set(key, this.db.onValue(PATHS.results(this.code, key), (all) => {
+        if (!all || this.checked.has(key)) return;
+        const c = this.collecting.get(key)
+          ?? { sideId: side.sideId, kind, reports: {}, until: this.db.serverNow() + CONFIG.net.resultWaitSeconds * 1000 };
+        c.reports = { ...all };
+        this.collecting.set(key, c);
+        this.checkCollected();
       }));
     }
   }
 
+  /** Spieler einer Seite, deren Ergebnis erwartet wird (nicht getrennt). @param {number} sideId */
+  expectedUids(sideId) {
+    return Object.keys(this.seats).filter((uid) => this.seats[uid].side === sideId && this.players[uid]?.connected !== false);
+  }
+
+  /** Alle Partner gemeldet oder Wartezeit um → nachrechnen. */
+  checkCollected() {
+    const now = this.db.serverNow();
+    for (const [key, c] of this.collecting) {
+      const all = this.expectedUids(c.sideId).every((uid) => c.reports[uid]);
+      if (!all && now < c.until) continue;
+      this.collecting.delete(key);
+      this.checked.add(key);
+      this.verify(key, c.sideId, c.kind, c.reports);
+    }
+  }
+
   /**
-   * Gemeldetes Ergebnis nachrechnen und ins Match übernehmen.
-   * @param {string} key @param {number} sideId @param {'lager' | 'festung' | 'pvp'} kind @param {any} reported
+   * Gemeldete Ergebnisse nachrechnen und ins Match übernehmen. Es gilt immer
+   * das Host-Ergebnis; Abweichungen landen im Desync-Bericht.
+   * @param {string} key @param {number} sideId @param {'lager' | 'festung' | 'pvp'} kind
+   * @param {Record<string, any>} reports uid → gemeldetes Ergebnis
    */
-  async verify(key, sideId, kind, reported) {
+  async verify(key, sideId, kind, reports) {
     const m = this.match;
-    const inputs = decodeInputs(await this.db.get(PATHS.inputs(this.code, key)).catch(() => null));
-    if (Number.isInteger(reported.inputCount) && inputs.length !== reported.inputCount) {
-      this.log(`${key}: ${inputs.length} statt ${reported.inputCount} Eingaben angekommen`);
+    const [raw, late] = await Promise.all([
+      this.db.get(PATHS.inputs(this.code, key)).catch(() => null), this.db.get(PATHS.late(this.code, key)).catch(() => null),
+    ]);
+    const inputs = decodeInputs(raw, late);
+    if (late) this.log(`${key}: ${Object.keys(late).length} Befehl(e) kamen beim Partner zu spät und zählen nicht`);
+    for (const [uid, rep] of Object.entries(reports)) {
+      const pid = this.seats[uid]?.playerId;
+      const n = inputs.filter((i) => i.playerId === pid).length;
+      if (Number.isInteger(rep.inputCount) && n !== rep.inputCount) this.log(`${key}: von Spieler ${pid} ${n} statt ${rep.inputCount} Eingaben angekommen`);
     }
     const snaps = m.snapshots;
     const params = kind === 'pvp'
@@ -235,17 +280,41 @@ export class NetMatchHost {
       : raidParams(m, m.sides[sideId], sideId, kind);
     const battle = createBattle(params);
     loadInputs(battle, inputs);
+    /** @type {number[]} */
+    const hashes = [];
     this.jobs.add({
       id: key, battle,
+      onStep: (b) => recordHash(b, hashes),
       onDone: (b) => {
-        const ok = b.result.checksum === reported.checksum;
-        if (!ok) this.log(`${key}: Prüfsumme ${reported.checksum} ≠ ${b.result.checksum} – es gilt das Host-Ergebnis`);
+        const desync = this.desyncReport(key, reports, b.result.checksum, hashes);
         this.db.set(PATHS.verdict(this.code, key), {
-          ok, stars: b.result.stars, percent: b.result.percent, ticks: b.result.ticksUsed, checksum: b.result.checksum,
+          ok: Object.keys(desync).length === 0, stars: b.result.stars, percent: b.result.percent, ticks: b.result.ticksUsed,
+          checksum: b.result.checksum, desync,
         }).catch(() => {});
         this.submit(sideId, kind, b.result);
       },
     });
+  }
+
+  /**
+   * Prüfsummen vergleichen und Abweichungen festhalten.
+   * @param {string} key @param {Record<string, any>} reports @param {number} checksum Host
+   * @param {number[]} hashes Host
+   * @returns {Record<string, number>} uid → Tick, ab dem abgewichen (-1 = unbekannt)
+   */
+  desyncReport(key, reports, checksum, hashes) {
+    /** @type {Record<string, number>} */
+    const out = {};
+    const sums = Object.values(reports).map((r) => r.checksum);
+    if (sums.length > 1 && sums.some((x) => x !== sums[0])) this.log(`${key}: Partner melden verschiedene Prüfsummen (${sums.join(' / ')})`);
+    for (const [uid, rep] of Object.entries(reports)) {
+      if (rep.checksum === checksum) continue;
+      const d = firstDesync(decodeHashes(rep), hashes);
+      out[uid] = d ? d.from : -1;
+      this.log(`Desync ${key}: Spieler ${this.seats[uid]?.playerId ?? uid} Prüfsumme ${rep.checksum} ≠ Host ${checksum}`
+        + (d ? `, auseinander zwischen Tick ${d.from} und ${d.to}` : ', Tick nicht ermittelbar') + ' – es gilt das Host-Ergebnis');
+    }
+    return out;
   }
 
   /** @param {number} sideId @param {string} kind @param {any} result */
