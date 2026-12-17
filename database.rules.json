@@ -41,6 +41,9 @@
           "finishedAt": {
             ".validate": "newData.isNumber() && newData.val() <= now + 60000"
           },
+          "rematch": {
+            ".validate": "newData.isString() && newData.val().matches(/^[ABCDEFGHJKLMNPQRSTUVWXYZ]{4}$/)"
+          },
           "$other": {
             ".validate": false
           }

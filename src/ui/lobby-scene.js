@@ -18,6 +18,7 @@ import { Toasts } from './toast.js';
 import { TileKeypad } from './lobby-keypad.js';
 import { hitRoom, shareCode } from './lobby-room.js';
 import { startNetSession } from './net-session.js';
+import { rematchUpdate, startRematch } from './lobby-rematch.js';
 import { drawCreate, drawError, drawKeys, drawMenu, drawMessage, drawRoom } from './lobby-draw.js';
 import { NetMatchHost } from '../net/net-match.js';
 import { connect, fakeCount, hasFirebase } from '../net/net.js';
@@ -115,6 +116,8 @@ export class LobbyScene {
     /** @type {NetMatchHost | null} */
     this.netHost = null;
     this.launching = false;
+    /** alter Raum, auf dessen Revanche gewartet wird (lobby-rematch.js) */
+    this.waitRematch = '';
   }
 
   /** @param {{rejoin?: string}} [params] */
@@ -124,6 +127,7 @@ export class LobbyScene {
     this.rejoin = params.rejoin ?? '';
     if (!this.session) music('titel');
     if (this.room) return;
+    this.name = loadName(store()) || this.name; // evtl. in den Einstellungen geändert
     this.state = 'connecting';
     try {
       this.db = await connect();
@@ -228,6 +232,7 @@ export class LobbyScene {
 
   /** @param {{code: string, meta: any, players: Record<string, any>}} room */
   onRoom(room) {
+    if (rematchUpdate(this, room)) return;
     if (room.code !== this.code) return;
     const db = /** @type {import('../net/db.js').NetDb} */ (this.db);
     if (!room.meta || (room.meta.state === 'finished' && !this.session) || (this.room && !room.players[db.uid])) {
@@ -293,6 +298,13 @@ export class LobbyScene {
       this.session = await startNetSession(this.scenes, {
         db: /** @type {any} */ (this.db), room, host: this.netHost, rejoin,
         onLeave: () => { this.session = null; this.netHost = null; this.scenes.go('lobby'); this.leave(); },
+        onRematch: () => {
+          this.waitRematch = this.code;
+          this.session = null;
+          this.netHost = null;
+          this.scenes.go('lobby');
+          startRematch(this);
+        },
         dev: {
           close: () => this.detach(), // «App schliessen»: Raum nicht verlassen, Bots spielen weiter
           bots: () => this.fakes.bots.map((b) => ({ name: b.name, online: b.online, toggle: () => this.fakes.toggle(b.uid) })),

@@ -18,7 +18,7 @@ Für alle, die mit Claude Code an Kobold-Raid weiterbauen. Claude liest zuerst
 
 ## Prüfen
 
-- `npm test` – alle Tests (muss «Alle 21 Testdateien bestanden.» melden)
+- `npm test` – alle Tests (muss «Alle 22 Testdateien bestanden.» melden)
 - `npm run check` – Konfiguration
 - `npm run layouts` – Kobold-Layouts im Zielbereich
 - `npm run bots` – 1000 Bot-Matches, schreibt `docs/balance-report.md` (~40 s)
@@ -44,7 +44,9 @@ Für alle, die mit Claude Code an Kobold-Raid weiterbauen. Claude liest zuerst
 | Bauphase (Änderungen nur über `actionSink.apply`) | `src/ui/build-*.js`, `src/ui/panels/`, `src/ui/action-sink.js` |
 | Einzelspieler-Match: Dirigent, KI-Seite, Hintergrund-Kämpfe, Speichern | `src/ui/match-*.js`, `src/ui/battle-jobs.js` |
 | Tutorial-Overlay (Spotlight, Erzähler Knirps, Pfeil; Schritte als Daten) | `src/ui/tutorial.js`, `src/ui/tutorial-steps.js`, `src/ui/*-tutorial.js` |
-| Titel, Optionen, Zwischenkarten, Match-Ende, Einstellungen | `src/ui/title-scene.js`, `src/ui/match-*-scene.js`, `src/ui/settings-scene.js` |
+| Menüs im Holz/Pergament-Stil: Titel (animiertes Dorf), Optionen, Wie spielt man? + Nachschlagen, Einstellungen, Replays + Player, Match-Ende (Konfetti, Statistik, Revanche); Texte zentral | `src/ui/menus/`, `src/ui/texts.js`, `src/ui/transition.js` |
+| Replays speichern/teilen, Revanche im Netz | `src/ui/replay-store.js`, `src/ui/replay-code.js`, `src/ui/lobby-rematch.js` |
+| Zwischenkarten | `src/ui/match-card-scene.js` |
 | Mehrspieler-Unterbau: Firebase-Wrapper, Speicher-Nachbau, Räume, Anwesenheit, Server-Zeit, Fake-Spieler | `src/net/`, `database.rules.json`, `docs/FIREBASE.md` |
 | Lobby (Name, Raum erstellen/beitreten mit Kachel-Tastatur, Teams, Starten, Teilen) | `src/ui/lobby-*.js` |
 | Netz-Match 1vs1 und 2vs2: Host-Autorität, Client, Lockstep, Team (Sperren, Cursor, Chat, Pings), Fake-Bots in Workern, Ablauf in `docs/NETZWERK.md` | `src/net/*.js`, `src/ui/net-*.js`, `src/ui/build-coop.js`, `src/ui/battle-coop.js`, `src/ui/bot-*.js` |

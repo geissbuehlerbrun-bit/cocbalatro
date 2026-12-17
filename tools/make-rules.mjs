@@ -66,6 +66,7 @@ const rules = {
           version: { '.validate': 'newData.isString()' },
           hostHeartbeat: { '.validate': 'newData.isNumber() && newData.val() <= now + 60000' },
           finishedAt: { '.validate': 'newData.isNumber() && newData.val() <= now + 60000' },
+          rematch: { '.validate': `newData.isString() && newData.val().matches(/^[${LETTERS}]{${CONFIG.net.roomCodeLength}}$/)` },
           $other: { '.validate': false },
         },
         players: {

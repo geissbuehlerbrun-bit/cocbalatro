@@ -4,12 +4,14 @@
  *   oben Mitte  Timer (gross, letzte Sekunden rot pulsierend), Prozent, 3 Sterne
  *   oben rechts Platz für «Aufgeben» (Knopf gehört der Szene), Kobold-Beute
  *   unten       Truppenleiste: eine Karte pro Typ (Bild, Anzahl, Stufe)
+ * Linkshänder-Modus (Prompt 24): links und rechts getauscht, Leiste umgekehrt.
  * Nur Zeichnen und Trefferflächen; liest keinen Kampf-Zustand selbst.
  */
 import { CONFIG } from '../config.js';
 import { TROOP_ART } from '../render/troops/index.js';
 import { pixelText, pixelWidth } from './pixel-font.js';
 import { UI, drawHeart, drawResource, drawStar, minTouch, pixelPanel } from './pixel-ui.js';
+import { SETTINGS } from './settings.js';
 
 /**
  * @typedef {object} HudState
@@ -38,6 +40,8 @@ export class BattleHud {
     this.cards = [];
     this.touch = 44;
     this.topH = 56;
+    /** Linkshänder-Modus: Seiten getauscht */
+    this.flip = false;
   }
 
   /**
@@ -47,6 +51,8 @@ export class BattleHud {
    */
   layout(view, types) {
     this.touch = minTouch(view);
+    this.flip = SETTINGS.leftHanded;
+    if (this.flip) types = [...types].reverse();
     this.topH = Math.max(this.touch, 58);
     const h = Math.max(this.touch, 56);
     const gap = 4;
@@ -77,7 +83,8 @@ export class BattleHud {
    */
   covers(px, py, width, withBar) {
     if (withBar && py >= this.barTop) return true;
-    if (py <= this.topH && (px < 150 || px > width - 130 || Math.abs(px - width / 2) < 80)) return true;
+    const x = this.flip ? width - px : px;
+    if (py <= this.topH && (x < 150 || x > width - 130 || Math.abs(px - width / 2) < 80)) return true;
     return false;
   }
 
@@ -88,21 +95,22 @@ export class BattleHud {
    * @param {HudState} s
    */
   drawTop(ctx, view, s) {
-    this.drawLeft(ctx, s);
+    this.drawLeft(ctx, s, view.width);
     this.drawCenter(ctx, view.width / 2, s);
-    if (s.loot) this.drawLoot(ctx, view.width - 8, this.touch + 14, s.loot);
+    if (s.loot) this.drawLoot(ctx, this.flip ? 8 + 96 : view.width - 8, this.touch + 14, s.loot);
   }
 
-  /** @param {CanvasRenderingContext2D} ctx @param {HudState} s */
-  drawLeft(ctx, s) {
+  /** @param {CanvasRenderingContext2D} ctx @param {HudState} s @param {number} width */
+  drawLeft(ctx, s, width) {
     const w = Math.max(120, pixelWidth(ctx, s.title, 10) + 16);
     const h = s.lives ? 58 : 38;
-    pixelPanel(ctx, 6, 6, w, h);
-    pixelText(ctx, s.title, 14, 17, { size: 10 });
-    pixelText(ctx, s.replay ? `Ante ${s.ante} · Replay` : `Ante ${s.ante}`, 14, 32, { size: 8, color: UI.dim });
+    const x0 = this.flip ? width - 6 - w : 6;
+    pixelPanel(ctx, x0, 6, w, h);
+    pixelText(ctx, s.title, x0 + 8, 17, { size: 10 });
+    pixelText(ctx, s.replay ? `Ante ${s.ante} · Replay` : `Ante ${s.ante}`, x0 + 8, 32, { size: 8, color: UI.dim });
     if (!s.lives) return;
     const labels = ['Du', 'Gegner'];
-    let x = 14;
+    let x = x0 + 8;
     s.lives.forEach((n, side) => {
       pixelText(ctx, labels[side], x, 48, { size: 6, color: UI.dim });
       x += pixelWidth(ctx, labels[side], 6) + 8;

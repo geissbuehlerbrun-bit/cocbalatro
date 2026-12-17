@@ -68,6 +68,9 @@ export class SceneRenderer {
     this.dt = dt;
     if (dt > 0) this.fps += (1000 / dt - this.fps) * 0.05;
     this.camera.update(dt);
+    // Grafikqualität (Prompt 24): Anteil der Partikel, Leucht-Effekte
+    this.artist.glow = this.fx.options.glow ?? true;
+    this.fx.pool.keep = this.fx.options.particles ?? 1;
   }
 
   /**

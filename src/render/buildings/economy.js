@@ -224,7 +224,8 @@ export const ECONOMY = {
         ctx.fillRect(Math.round(cx - 1), Math.round(cy - 1), 2, 2);
         return;
       }
-      // Pulsierendes Leuchten um den Kristall
+      // Pulsierendes Leuchten um den Kristall (nicht bei Grafikqualität «Sparsam»)
+      if (f.glow === false) return;
       const p = 0.5 + 0.5 * Math.sin(f.t / 400 + f.id);
       const g = ctx.createRadialGradient(f.x, f.y - 20, 1, f.x, f.y - 20, 16 + p * 4);
       g.addColorStop(0, `rgba(170, 140, 255, ${0.35 + 0.25 * p})`);

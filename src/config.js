@@ -496,6 +496,28 @@ export const CONFIG = deepFreeze({
     devDropSeconds: 10, // Entwicklermenü «Funkloch»: Verbindung so lange weg
   },
 
+  // Menüs (Prompt 24): Darstellung, Replays, Übergänge – technische Werte
+  menus: {
+    wipeMs: 300, // Pixel-Wischen zwischen Szenen (halb zu, halb auf)
+    wipeBlock: 12, // Kantenlänge der Wisch-Blöcke (Spieleinheiten)
+    pressMs: 140, // Knopf-Druck-Animation (Einfedern beim Loslassen)
+    titleDayMs: 90000, // ein Tag-Nacht-Zyklus im Titelbild
+    titleArmy: { krieger: 8, bogenschuetze: 6, pluenderer: 3, greif: 1 }, // marschiert im Titelbild
+    titleSpeed: 0.5, // Titelbild-Kampf in halber Geschwindigkeit
+    logoShineMs: 3500, // Glanz-Durchlauf über das Logo
+    swipeMinPx: 40, // Mindest-Wischweg für «Seite weiter»
+    confetti: 140, // Konfetti-Teilchen bei Sieg
+    replayMatches: 20, // so viele Matches mit Replays bleiben im Gerät
+    replaySpeeds: [1, 2, 4],
+    shareMaxChars: 12000, // längster Teilen-Code in der Adresse
+    // Grafikqualität: Anteil der Partikel, Leucht-Effekte, Bildrate (0 = frei)
+    quality: {
+      hoch: { particles: 1, glow: true, fps: 0 },
+      mittel: { particles: 0.6, glow: true, fps: 0 },
+      sparsam: { particles: 0.3, glow: false, fps: 30 },
+    },
+  },
+
   // Sound (Prompt 23, SPEC 14): alles per Web Audio synthetisiert, keine Dateien
   audio: {
     maxVoices: 16, // gleichzeitige Effekte (Kampf), mehr werden verworfen

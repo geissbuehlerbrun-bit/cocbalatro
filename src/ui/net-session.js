@@ -68,7 +68,7 @@ export function opponentNames(players, side) {
 /**
  * @param {import('./scenes.js').SceneManager} scenes
  * @param {{db: import('../net/db.js').NetDb, room: {code: string, meta: any, players: Record<string, any>},
- *   host?: NetMatchHost | null, onLeave: () => void, rejoin?: boolean,
+ *   host?: NetMatchHost | null, onLeave: () => void, onRematch?: () => void, rejoin?: boolean,
  *   dev?: {close: () => void, bots: () => Array<{name: string, online: boolean, toggle: () => void}>}}} o
  * @returns {Promise<NetMatchController>}
  */
@@ -100,10 +100,13 @@ export async function startNetSession(scenes, o) {
   const view = sceneView(scenes, {
     myLives: () => client.match?.sides[seat.side].lives ?? -1,
     toMenu: leave,
+    replays: { mode: 'net', opponent: opponentNames(room.players, seat.side) },
     end: (summary) => {
       clearNetMatch(store);
       scenes.net = null;
-      scenes.go('match-end', { summary, again: leave, menu: leave, againLabel: 'Lobby' });
+      // Revanche: neuer Raum mit denselben Spielern (lobby-scene.js rematch)
+      const again = () => { detach(); (o.onRematch ?? o.onLeave)(); };
+      scenes.go('match-end', { summary, again, menu: leave, againLabel: 'Revanche' });
     },
   });
   const toast = (/** @type {string} */ msg) => /** @type {any} */ (scenes.current)?.toasts?.show?.(msg);

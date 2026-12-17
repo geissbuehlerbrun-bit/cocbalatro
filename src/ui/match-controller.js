@@ -201,7 +201,7 @@ export class MatchController {
       cards.push({ title: 'Blutmond!', text: `Niederlagen kosten jetzt ${loss} Leben`, moon: true });
     }
     this.showCards(cards, () => this.view.battle({
-      params: params(PLAYER), title: name, ante: m.ante, playerId: SP.playerId, color: 'blau',
+      params: params(PLAYER), kind: art, title: name, ante: m.ante, playerId: SP.playerId, color: 'blau',
       // erster Raid mit Tutorial «normal»: Hinweise von Knirps (60 s statt 45 s)
       tutorial: art === 'lager' && m.ante === 1 && m.tutorialMode === 'normal',
       onDone: (/** @type {any} */ s) => {
@@ -340,6 +340,8 @@ export class MatchController {
       lives: [me.lives, m.sides[AI].lives],
       bestTroop: best ? CONFIG.troops[best[0]]?.name ?? best[0] : '–',
       longestSeconds: Math.ceil(this.stats.longestTicks / CONFIG.battle.ticksPerSecond),
+      pvp: me.history.map((/** @type {any} */ h) => ({ ante: h.ante, stars: h.stars, percent: h.percent, outcome: h.outcome })),
+      townHall: me.village.townHallLevel ?? 1,
       difficulty: SP.difficulties[this.options.difficulty].label,
       options: this.options,
     };

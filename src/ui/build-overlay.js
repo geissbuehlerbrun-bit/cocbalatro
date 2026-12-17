@@ -12,6 +12,7 @@ import { drawTopBar } from './build-hud.js';
 import { pixelText } from './pixel-font.js';
 import { drawIcon } from './pixel-icons.js';
 import { UI, minTouch, pixelPanel } from './pixel-ui.js';
+import { handX } from './settings.js';
 
 const PHASE_LABEL = Object.freeze({ buildA: 'Bauphase A', buildB: 'Bauphase B' });
 
@@ -82,7 +83,7 @@ export function drawBuildHud(s, ctx, view, now) {
   s.doneButton.place(view.width / 2, s.buttons.top - t / 2 - 6, 160, t);
   s.doneButton.render(ctx);
   s.menuButton.visible = Boolean(s.onMenu) && !p.active;
-  s.menuButton.place(view.width - 34, view.height * 0.42, 60, t * 0.8);
+  s.menuButton.place(handX(view.width - 34, view.width), view.height * 0.42, 60, t * 0.8);
   s.menuButton.render(ctx);
   s.dialog.render(ctx, view);
   s.toasts.render(ctx, view.width / 2, 40);

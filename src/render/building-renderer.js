@@ -47,6 +47,8 @@ export class BuildingArtist {
     this.sprites = sprites;
     /** @type {Map<number, any>} */
     this.shadows = new Map();
+    /** Leucht-Effekte (Glanz, Runen, Kristall); aus bei Grafikqualität «Sparsam» */
+    this.glow = true;
   }
 
   /**
@@ -78,7 +80,7 @@ export class BuildingArtist {
     const baseFn = buildingDrawFn(b.type, b.level, o, 'base');
     // Glanz auf der Goldstufe: alle 3 s ein Lichtstreifen über das Sprite
     const phase = (t + b.id * 173) % SHINE_PERIOD;
-    if (goldLevel(b.type) === b.level && phase < SHINE_MS) {
+    if (this.glow && goldLevel(b.type) === b.level && phase < SHINE_MS) {
       const f = Math.floor((phase / SHINE_MS) * SHINE_FRAMES);
       this.sprites.drawArt(ctx, `${baseKey}_glanz${f}`, shineFn(baseFn, f), box.w, box.h, g.x, g.y, box.gx, box.gy);
     } else {
@@ -97,7 +99,7 @@ export class BuildingArtist {
       this.sprites.drawArt(ctx, `${b.type}_${b.level}_r${o.dir}`, buildingDrawFn(b.type, b.level, o, 'turret'),
         box.w, box.h, g.x + ox, g.y + oy, box.gx, box.gy);
     }
-    def?.live?.({ ctx, x: g.x, y: g.y, L: b.level, t, shotMs: b.shotMs ?? Infinity, id: b.id });
+    def?.live?.({ ctx, x: g.x, y: g.y, L: b.level, t, shotMs: b.shotMs ?? Infinity, id: b.id, glow: this.glow });
     ctx.globalAlpha = 1;
   }
 
@@ -121,7 +123,7 @@ export class BuildingArtist {
     if (b.alpha !== undefined) ctx.globalAlpha = b.alpha;
     this.sprites.drawArt(ctx, `mauer_${b.level}_${a}_${dmg}`, wallDrawFn(b.level, arms, dmg, 'wall'),
       box.w, box.h, g.x, g.y, box.gx, box.gy);
-    if (b.level === 5 || arms.e === 5 || arms.s === 5) {
+    if (this.glow && (b.level === 5 || arms.e === 5 || arms.s === 5)) {
       // Runen pulsieren langsam
       ctx.globalAlpha = (b.alpha ?? 1) * (0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t / 700 + b.x * 0.7 + b.y * 0.3)));
       this.sprites.drawArt(ctx, `mauer_${b.level}_${a}_runen`, wallDrawFn(b.level, arms, 0, 'runes'),

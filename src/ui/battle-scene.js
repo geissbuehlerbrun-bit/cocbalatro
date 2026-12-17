@@ -14,7 +14,7 @@ import { createBattle, canDeployAt, loadInputs, replayBattle, step } from '../co
 import { computeLoot } from '../core/battle-result.js';
 import { SceneRenderer } from '../render/scene-renderer.js';
 import { THEME } from '../render/theme.js';
-import { SETTINGS } from './settings.js';
+import { SETTINGS, handX } from './settings.js';
 import { LocalInputSink } from './input-sink.js';
 import { BattleHud } from './battle-hud.js';
 import { DeployController } from './battle-deploy.js';
@@ -358,7 +358,7 @@ export class BattleScene {
     const t = minTouch(view);
     if (!replay) {
       this.surrenderButton.visible = this.canAct();
-      this.surrenderButton.place(view.width - 8 - Math.max(t, 96) / 2, 6 + t / 2, Math.max(t, 96), t);
+      this.surrenderButton.place(handX(view.width - 8 - Math.max(t, 96) / 2, view.width), 6 + t / 2, Math.max(t, 96), t);
       this.surrenderButton.render(ctx);
       return;
     }

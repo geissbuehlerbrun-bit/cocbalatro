@@ -5,7 +5,9 @@
  *   enter(params), exit(), tick(), render(ctx, alpha), onPointer(event)
  * Szenen bekommen beim Registrieren den Manager als `scenes` und die
  * aktuelle Ansicht über `scenes.view`.
+ * Jeder Wechsel zeigt ein kurzes Pixel-Wischen (transition.js, Prompt 24).
  */
+import { PixelWipe } from './transition.js';
 
 /**
  * @typedef {object} Scene
@@ -34,6 +36,9 @@ export class SceneManager {
     /** @type {{render: (ctx: CanvasRenderingContext2D, view: any) => void, pointer: (e: any) => boolean} | null}
      *  Netz-Match: Verbindungs-Banner und Netz-Test (Prompt 22) */
     this.net = null;
+    this.wipe = new PixelWipe();
+    /** @type {HTMLCanvasElement | null} zuletzt bemaltes Canvas (für das Wischen) */
+    this.canvas = null;
   }
 
   /**
@@ -54,6 +59,7 @@ export class SceneManager {
     const next = this.registry.get(name);
     if (!next) throw new Error(`Unbekannte Szene: ${name}`);
     this.current?.exit?.();
+    if (this.current) this.wipe.begin(this.canvas);
     this.current = next;
     this.currentName = name;
     next.enter?.(params);
@@ -70,7 +76,9 @@ export class SceneManager {
    * @param {number} alpha Interpolationsfaktor 0..1 zwischen zwei Ticks
    */
   render(ctx, alpha) {
+    this.canvas = /** @type {HTMLCanvasElement} */ (ctx.canvas ?? null);
     this.current?.render?.(ctx, alpha);
+    this.wipe.render(ctx, this.view);
     this.overlay?.render(ctx, this.view);
     this.net?.render(ctx, this.view);
   }

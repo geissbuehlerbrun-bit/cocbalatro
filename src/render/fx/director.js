@@ -55,6 +55,7 @@ export class FxDirector {
     this.spawned = new Map();
     /** @type {Map<number, TroopInfo>} zuletzt bekannte Truppen (auch nach dem Tod) */
     this.known = new Map();
+    /** @type {{shake: boolean, numbers: boolean, particles?: number, glow?: boolean}} */
     this.options = { shake: true, numbers: false };
     this.shake = { amp: 0, t0: 0 };
     /** @type {any} */

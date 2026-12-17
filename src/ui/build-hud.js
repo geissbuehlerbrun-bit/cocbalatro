@@ -12,6 +12,7 @@ import { CONFIG } from '../config.js';
 import { drawIcon } from './pixel-icons.js';
 import { pixelText, pixelWidth } from './pixel-font.js';
 import { PixelButton, UI, drawHeart, drawResource, minTouch, pixelPanel } from './pixel-ui.js';
+import { SETTINGS } from './settings.js';
 
 /** Knopf mit Symbol und kleiner Beschriftung darunter. */
 export class IconButton extends PixelButton {
@@ -153,18 +154,20 @@ export class BuildButtons {
     this.build.active = s.open === 'shop';
     this.army.active = s.open === 'army';
     this.research.active = s.open === 'research';
-    let x = 6;
+    // Linkshänder-Modus (Prompt 24): «Bereit» links, Werkzeuge rechts
+    const flip = SETTINGS.leftHanded;
+    const rw = Math.min(170, Math.max(120, view.width * 0.2));
+    let x = flip ? view.width - 6 : 6;
     for (const b of this.left) {
       if (!b.visible) continue;
-      b.place(x + t * 0.6, y, t * 1.2, t);
+      b.place(flip ? x - t * 0.6 : x + t * 0.6, y, t * 1.2, t);
       b.render(ctx);
-      x += t * 1.2 + 4;
+      x += (flip ? -1 : 1) * (t * 1.2 + 4);
     }
-    this.leftEdge = x;
-    const rw = Math.min(170, Math.max(120, view.width * 0.2));
     const r = this.ready;
-    r.place(view.width - rw / 2 - 6, y, rw, t);
-    this.rightEdge = view.width - rw - 10;
+    r.place(flip ? rw / 2 + 6 : view.width - rw / 2 - 6, y, rw, t);
+    this.leftEdge = flip ? rw + 10 : x;
+    this.rightEdge = flip ? x : view.width - rw - 10;
     if (s.ready === 'waiting') {
       r.label = 'Warte auf Gegner';
       r.fill = '#8a7a3a';
@@ -184,7 +187,7 @@ export class BuildButtons {
     this.cancel.render(ctx);
     if (s.ready === 'blocked' && s.hint) {
       const w = pixelWidth(ctx, s.hint, 5) + 10;
-      const hx = Math.min(view.width - w - 6, r.x + r.w / 2 - w / 2);
+      const hx = Math.max(6, Math.min(view.width - w - 6, r.x + r.w / 2 - w / 2));
       pixelPanel(ctx, hx, r.y - 16, w, 12, '#3a3430', '#6a6058');
       pixelText(ctx, s.hint, hx + w / 2, r.y - 10, { size: 5, align: 'center', color: UI.text });
     }

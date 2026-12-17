@@ -10,7 +10,7 @@ import { CONFIG } from './config.js';
 import { CanvasView } from './render/canvas.js';
 import { attachPointerInput } from './ui/pointer.js';
 import { SceneManager } from './ui/scenes.js';
-import { TitleScene } from './ui/title-scene.js';
+import { TitleScene } from './ui/menus/title-scene.js';
 import { SandboxScene } from './ui/sandbox-scene.js';
 import { BuildScene } from './ui/build-scene.js';
 import { DebugPathScene } from './ui/debug-path.js';
@@ -18,14 +18,18 @@ import { DebugBattleScene } from './ui/debug-battle.js';
 import { GalleryScene } from './ui/gallery-scene.js';
 import { BattleScene } from './ui/battle-scene.js';
 import { MatchCardScene } from './ui/match-card-scene.js';
-import { MatchOptionsScene } from './ui/match-options-scene.js';
-import { MatchEndScene } from './ui/match-end-scene.js';
-import { SettingsScene } from './ui/settings-scene.js';
+import { MatchOptionsScene } from './ui/menus/match-options-scene.js';
+import { MatchEndScene } from './ui/menus/match-end-scene.js';
+import { SettingsScene } from './ui/menus/settings-scene.js';
+import { HowtoScene } from './ui/menus/howto-scene.js';
+import { ReplaysScene } from './ui/menus/replays-scene.js';
+import { ReplayPlayerScene } from './ui/menus/replay-player-scene.js';
 import { LobbyScene } from './ui/lobby-scene.js';
 import { TutorialOverlay } from './ui/tutorial.js';
 import { defaultStore } from './ui/match-save.js';
 import { wireAudio } from './ui/scene-audio.js';
 import { SoundTestScene } from './ui/sound-test-scene.js';
+import { qualityLevel } from './ui/settings.js';
 
 const TICK_MS = 1000 / CONFIG.battle.ticksPerSecond;
 
@@ -61,6 +65,9 @@ function boot() {
   scenes.add('match-options', new MatchOptionsScene(scenes));
   scenes.add('match-end', new MatchEndScene(scenes));
   scenes.add('settings', new SettingsScene(scenes));
+  scenes.add('howto', new HowtoScene(scenes));
+  scenes.add('replays', new ReplaysScene(scenes));
+  scenes.add('replay-player', new ReplayPlayerScene(scenes));
   scenes.add('lobby', new LobbyScene(scenes));
   scenes.add('sound-test', new SoundTestScene(scenes));
   scenes.overlay = new TutorialOverlay(scenes, defaultStore());
@@ -79,6 +86,7 @@ function boot() {
 function startLoop(canvasView, scenes) {
   let lastTime = performance.now();
   let accumulator = 0;
+  let lastDraw = -1e9;
 
   /** @param {number} now */
   function frame(now) {
@@ -91,9 +99,14 @@ function startLoop(canvasView, scenes) {
       accumulator -= TICK_MS;
     }
 
-    const alpha = accumulator / TICK_MS;
-    canvasView.beginFrame();
-    scenes.render(canvasView.ctx, alpha);
+    // Grafikqualität «Sparsam»: höchstens fps Bilder pro Sekunde zeichnen (Logik läuft weiter)
+    const fps = qualityLevel().fps;
+    if (fps <= 0 || now - lastDraw >= 1000 / fps - 2) {
+      lastDraw = now;
+      const alpha = accumulator / TICK_MS;
+      canvasView.beginFrame();
+      scenes.render(canvasView.ctx, alpha);
+    }
     requestAnimationFrame(frame);
   }
 

@@ -226,6 +226,26 @@ export async function leaveRoom(db, code) {
 }
 
 /**
+ * Revanche (Prompt 24): Ein beendeter Raum kann nicht wiederverwendet werden
+ * (Kampf-Eingaben und Ergebnisse sind in Firebase nur einmal schreibbar).
+ * Der Host öffnet darum einen neuen Raum mit denselben Einstellungen und
+ * schreibt dessen Code als meta.rematch in den alten; die anderen folgen.
+ * @param {import('./db.js').NetDb} db @param {string} oldCode @param {string} name
+ * @param {() => number} [rand]
+ * @returns {Promise<{ok: true, code: string} | {ok: false, reason: string}>}
+ */
+export async function createRematch(db, oldCode, name, rand = Math.random) {
+  const meta = await db.get(PATHS.meta(oldCode));
+  if (!meta) return { ok: false, reason: 'Diesen Raum gibt es nicht mehr.' };
+  if (meta.hostId !== db.uid) return { ok: false, reason: 'Nur der Host öffnet die Revanche.' };
+  if (meta.rematch) return { ok: true, code: meta.rematch };
+  const made = await createRoom(db, { mode: meta.mode, lives: meta.lives, tutorial: meta.tutorial, name }, rand);
+  if (!made.ok) return made;
+  await db.update(PATHS.meta(oldCode), { rematch: made.code });
+  return made;
+}
+
+/**
  * Raum lesen: meta und Spieler einzeln (den ganzen Raum darf niemand lesen,
  * siehe database.rules.json).
  * @param {import('./db.js').NetDb} db @param {string} code

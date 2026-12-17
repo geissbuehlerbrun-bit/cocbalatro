@@ -50,6 +50,8 @@ export class ParticlePool {
     /** @type {Particle[]} */
     this.items = Array.from({ length: max }, blank);
     this.next = 0;
+    /** Anteil neuer Partikel, die wirklich entstehen (Grafikqualität, Prompt 24) */
+    this.keep = 1;
     this.count = 0;
     this.serial = 0;
   }
@@ -60,6 +62,7 @@ export class ParticlePool {
    * @returns {Particle}
    */
   spawn(o) {
+    if (this.keep < 1 && Math.random() > this.keep) return Object.assign(blank(), o); // verworfen, nie gezeichnet
     const p = this.items[this.next];
     if (!p.alive) this.count += 1;
     Object.assign(p, blank(), o, { alive: true, age: 0, born: this.serial++ });

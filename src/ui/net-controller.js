@@ -181,7 +181,7 @@ export class NetMatchController {
     }
     const params = raidParams(m, m.sides[c.side], c.side, kind);
     this.showCards(cards, () => this.battle(key, {
-      params, title: name, ante: m.ante,
+      params, kind, title: name, ante: m.ante,
       tutorial: kind === 'lager' && m.ante === 1 && m.tutorialMode === 'normal',
       onDone: () => { if (this.phaseKey === phaseKey) this.waitCard('Warte auf den Gegner …'); },
     }));
@@ -207,7 +207,7 @@ export class NetMatchController {
     let lock = null;
     const { spectator = false, ...rest } = setup;
     this.view.battle({
-      ...rest, playerId: c.playerId, color: CONFIG.net.sideColors[c.side],
+      ...rest, spectator, playerId: c.playerId, color: CONFIG.net.sideColors[c.side],
       coop: coop ? { players: [c, ...partners].sort((a, b) => a.slot - b.slot).map((p) => p.playerId), pings, uid: c.uid } : undefined,
       makeSink: (/** @type {any} */ b, /** @type {number} */ id) => {
         lock = new Lockstep({ db: c.db, code: c.code, key, battle: b, playerId: id, partners, spectator }).start();
@@ -373,6 +373,8 @@ export class NetMatchController {
       antes: m.ante, pvpStars: me.pvpStarsTotal, aiStars: other.pvpStarsTotal, lives: [me.lives, other.lives],
       bestTroop: best ? CONFIG.troops[best[0]]?.name ?? best[0] : '–',
       longestSeconds: Math.ceil(this.stats.longestTicks / CONFIG.battle.ticksPerSecond),
+      pvp: me.history.map((/** @type {any} */ h) => ({ ante: h.ante, stars: h.stars, percent: h.percent, outcome: h.outcome })),
+      townHall: me.village.townHallLevel ?? 1,
       versus: `gegen ${this.opponentName}`, opponent: this.opponentName, network: true, options: { lives: m.livesStart },
     };
   }

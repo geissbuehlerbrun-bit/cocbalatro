@@ -354,3 +354,27 @@ Energie liegen, Verteidigungen 0.9–1.15 pro Gold.
   nahtlose Schleifen von 60–90 s, 1 s Überblenden.
 - Haptik (abschaltbar): Fehler, Leben verloren, grosse Explosion (Gebäude ab Grösse 3).
 - Sandbox → «Sound-Test»: ein Knopf pro Sound, Varianten, Musik-Umschalter.
+
+## 15 Menüs, Replays, Einstellungen
+- Einheitlicher Pixel-Stil: Holzrahmen-Tafeln, Pergament für Texte, Knöpfe mit Druck-Animation
+  und Klick-Ton. Szenenwechsel mit Pixel-Wischen (0.3 s). Alle Menütexte in `src/ui/texts.js`.
+- Titel: animiertes Kobold-Lager (echter Kampf in halber Geschwindigkeit), langsamer
+  Tag-Nacht-Wechsel, Logo mit Glanz. Knöpfe: Einzelspieler, Mehrspieler, Wie spielt man?,
+  Replays, Einstellungen.
+- «Wie spielt man?»: 6 Seiten (Ante-Ablauf, Gold & Energie, Truppen und Konter, Verteidigungen,
+  PvP/Leben/Blutmond, 2vs2) und «Nachschlagen» mit allen Werten, automatisch aus `CONFIG`.
+- Einstellungen (im Gerät): Lautstärken, Vibration, Bildschirmwackeln, Schadenszahlen,
+  Grafikqualität (Hoch / Mittel / Sparsam = 30 % Partikel, kein Leuchten, 30 FPS),
+  Linkshänder-Modus (Truppenleiste und Knöpfe gespiegelt), Spielername,
+  Tutorial-Hinweise zurücksetzen, Entwicklermodus.
+- Replays: Nach jedem Kampf werden Erstellungs-Parameter + Eingaben gespeichert (kein Zustand,
+  abgespielt wird deterministisch neu), die letzten 20 Matches. Abspielen mit ×1/×2/×4, Pause,
+  Spulen (= neu rechnen bis zum Ziel-Tick); Prüfsumme wird mit dem Original verglichen.
+  «Teilen» erzeugt einen Link `?replay=CODE` (JSON, deflate-komprimiert, base64url); fremde
+  Codes werden vor dem Abspielen geprüft (nur bekannte Gebäude/Truppen, Grenzen).
+- Match-Ende: Konfetti bei Sieg; Statistik: Antes, PvP-Sterne, Prozent pro PvP (Balken),
+  meistgenutzte Truppe, höchste Rathaus-Stufe, längster Angriff. «Revanche» und «Menü».
+- Revanche im Netz: Ein beendeter Raum kann nicht wiederverwendet werden (Kampf-Eingaben und
+  Ergebnisse sind in Firebase nur einmal schreibbar). Der Host öffnet einen neuen Raum mit
+  denselben Einstellungen und schreibt dessen Code als `meta.rematch` in den alten; wer
+  «Revanche» drückt, folgt automatisch. Der Host startet in der Lobby.
