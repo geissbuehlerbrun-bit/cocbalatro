@@ -8,6 +8,7 @@ import { FIREBASE_CONFIG } from './firebase-config.js';
 import { connectFirebase } from './firebase.js';
 import { sharedHub } from './memory-db.js';
 import { LAG, withLag } from './lag.js';
+import { connectRoom, inArtifact } from './room-db.js';
 
 /** @type {Promise<import('./db.js').NetDb> | null} */
 let main = null;
@@ -15,6 +16,11 @@ let main = null;
 /** Läuft der Mehrspieler über echtes Firebase? */
 export function hasFirebase() {
   return FIREBASE_CONFIG !== null;
+}
+
+/** Läuft der Mehrspieler über den Echtzeit-Raum eines Claude-Artefakts? */
+export function hasArtifactRoom() {
+  return FIREBASE_CONFIG === null && inArtifact();
 }
 
 /** @returns {string} */
@@ -27,7 +33,9 @@ function localUid() {
  * @returns {Promise<import('./db.js').NetDb>}
  */
 export function connect() {
-  main ??= (FIREBASE_CONFIG ? connectFirebase(FIREBASE_CONFIG) : Promise.resolve(sharedHub().client(localUid())))
+  main ??= (FIREBASE_CONFIG ? connectFirebase(FIREBASE_CONFIG)
+    : hasArtifactRoom() ? connectRoom()
+      : Promise.resolve(sharedHub().client(localUid())))
     .then((db) => withLag(db, () => LAG.ms)) // Entwicklermenü: künstlicher Lag
     .catch((err) => { main = null; throw err; });
   return main;

@@ -21,7 +21,7 @@ import { startNetSession } from './net-session.js';
 import { rematchUpdate, startRematch } from './lobby-rematch.js';
 import { drawCreate, drawError, drawKeys, drawMenu, drawMessage, drawRoom } from './lobby-draw.js';
 import { NetMatchHost } from '../net/net-match.js';
-import { connect, fakeCount, hasFirebase } from '../net/net.js';
+import { connect, fakeCount, hasArtifactRoom, hasFirebase } from '../net/net.js';
 import { spawnBot } from './bot-spawn.js';
 import { FakePlayers } from '../net/fake-players.js';
 import {
@@ -360,8 +360,9 @@ export class LobbyScene {
     const t = minTouch(view);
     ctx.fillStyle = THEME.background;
     ctx.fillRect(0, 0, width, height);
-    const mode = hasFirebase() ? 'Online' : 'Offline-Testmodus (ein Tab)';
-    pixelText(ctx, mode, width - 8, 10, { size: 6, align: 'right', color: hasFirebase() ? UI.green : UI.energy });
+    const online = hasFirebase() || hasArtifactRoom();
+    const mode = hasFirebase() ? 'Online' : hasArtifactRoom() ? 'Online (Artefakt)' : 'Offline-Testmodus (ein Tab)';
+    pixelText(ctx, mode, width - 8, 10, { size: 6, align: 'right', color: online ? UI.green : UI.energy });
     if (this.fakes.count > 0) pixelText(ctx, `${this.fakes.count} Fake-Spieler`, width - 8, 20, { size: 6, align: 'right', color: UI.energy });
     const draw = {
       connecting: () => drawMessage(this, ctx, 'Verbinde …'),

@@ -57,6 +57,7 @@ Für alle, die mit Claude Code an Kobold-Raid weiterbauen. Claude liest zuerst
 | Ton: synthetisierte Effekte und Musik (Dorf, Raid, Blutmond, Titel), Kanäle, Stimmen-Begrenzung, Haptik, Sound-Test | `src/audio/`, `src/ui/scene-audio.js`, `src/ui/sound-test-scene.js` |
 | Leistung: Messanzeige, Stresstest, statische Ebene, Culling, Raster, A*-Begrenzung, Pools | `src/ui/perf-meter.js`, `src/ui/stress-scene.js`, `src/render/static-layer.js`, `src/core/spatial.js`, `src/core/pools.js`, `docs/LEISTUNG.md` |
 | Handy/PWA: Wake Lock, Vollbild, 44-pt-Tippflächen, Drosselung, Service Worker, Icons, Vorladen | `src/ui/device.js`, `src/ui/pwa.js`, `sw.js`, `manifest.webmanifest`, `src/render/preload.js` |
+| Artefakt-Modus: Mehrspieler als Claude-Artefakt ohne Firebase (Echtzeit-Raum, zuerst geöffnetes Gerät = Zentrale mit der Datenbank im Speicher, verlustfreier Kanal mit Stücken und Kompression) | `src/net/room-link.js`, `src/net/room-db.js`, `tools/test-room.mjs` |
 | Debug-Szenen und Galerie | `src/ui/` |
 
 ## Offen

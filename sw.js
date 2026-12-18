@@ -8,7 +8,7 @@
  * Neue Version: wird im Hintergrund geladen und wartet; das Spiel zeigt
  * «Update verfügbar – neu laden» und schickt dann {type: 'skipWaiting'}.
  */
-const VERSION = 'e57bfebc2518';
+const VERSION = '0925dd15e1e4';
 const CACHE = `kobold-raid-${VERSION}`;
 const FILES = [
   "./",
@@ -76,6 +76,8 @@ const FILES = [
   "src/net/net-match.js",
   "src/net/net.js",
   "src/net/presence.js",
+  "src/net/room-db.js",
+  "src/net/room-link.js",
   "src/net/room.js",
   "src/net/server-time.js",
   "src/net/team.js",
