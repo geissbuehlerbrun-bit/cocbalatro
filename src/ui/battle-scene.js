@@ -25,6 +25,8 @@ import { battleTarget } from './battle-tutorial.js';
 import { drawConfirm, drawCountdown, drawSpectator, drawWaiting, resultInfoOf } from './battle-overlays.js';
 import { PingMenu } from './battle-coop.js';
 import { BattleAudio } from './scene-audio.js';
+import { BattleJuice } from './battle-juice.js';
+import { UI_EVENTS } from './ui-events.js';
 
 const UIC = CONFIG.battleUi;
 const TPS = CONFIG.battle.ticksPerSecond;
@@ -111,6 +113,7 @@ export class BattleScene {
     this.speed = 1;
     this.paused = false;
     this.starSince = [-1, -1, -1];
+    this.juice = new BattleJuice();
     this.shownLoot = { gold: 0, energy: 0 };
     this.cameraReady = false;
     this.renderer.camera.resetInput();
@@ -297,13 +300,17 @@ export class BattleScene {
       redZone: showZone, redFlash: this.deploy.flash(now),
       attacker: opp ? (this.setup.color === 'rot' ? 'blau' : 'rot') : (this.setup.color ?? 'blau'), players: opp ? undefined : this.setup.coop?.players,
     });
+    this.juice.update(this.battle, cam, now, (this.battle.koboldLoot?.energy ?? 0) > 0);
+    this.juice.drawWaves(ctx, cam, now);
     this.hud.layout(view, replay ? [] : this.types);
     this.hud.drawTop(ctx, view, this.hudState(now, replay, opp));
+    this.juice.target = this.hud.coinTarget;
     if (!replay) {
       const cards = this.types.map((type) => ({ type, count: this.available(type), level: this.battle.research[type] ?? 1 }));
       this.hud.drawTroopBar(ctx, cards, this.selected,
         (c, type, level, x, y, s) => this.renderer.troops.icon(c, type, level, this.setup.color ?? 'blau', x, y, s));
     }
+    this.juice.drawCoins(ctx, now);
     this.drawButtons(ctx, view, replay);
     if (this.phase === 'countdown' || (this.phase === 'fight' && now - this.phaseStart < UIC.goMs)) drawCountdown(this, ctx, view, now);
     if (this.waiting(now)) drawWaiting(ctx, view, now);
@@ -333,7 +340,7 @@ export class BattleScene {
     const stars = [b.percent >= percentStar, hall, b.percent >= fullPercent];
     stars.sort((x, y) => Number(y) - Number(x));
     stars.forEach((on, i) => {
-      if (on && this.starSince[i] < 0) this.starSince[i] = now;
+      if (on && this.starSince[i] < 0) { this.starSince[i] = now; UI_EVENTS.starBurst(); }
       if (!on) this.starSince[i] = -1;
     });
     const ticksLeft = this.phase === 'countdown' ? b.durationTicks : b.durationTicks - b.tick;
@@ -352,6 +359,7 @@ export class BattleScene {
       lives: this.setup.pvp ? this.setup.pvp.lives : null,
       secondsLeft: Math.ceil(Math.max(0, ticksLeft) / TPS), percent: b.percent, stars, starSince: this.starSince,
       loot, timeMs: now, replay,
+      percentPop: BattleJuice.pop(this.juice.percentPulse, now, 0.45), lootPop: BattleJuice.pop(this.juice.lootPulse, now, 0.18),
     };
   }
 

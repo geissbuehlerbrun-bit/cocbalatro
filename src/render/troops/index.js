@@ -11,6 +11,7 @@ import { TEAM } from '../palette.js';
 import { Kit, outlineSprite } from '../buildings/kit.js';
 import { makeCanvas } from '../sprites.js';
 import { DRAW_STATS } from '../draw-stats.js';
+import { ART_RES, onArtResChange } from '../art-res.js';
 import { ARMOR, Rig } from './rig.js';
 import { poseOf } from './biped.js';
 import { krieger, pluenderer, schildtraeger, sprengmeister } from './infantry.js';
@@ -99,7 +100,7 @@ export function drawTroopFrame(ctx, type, level, color, dir, anim, frame) {
 
 export class TroopSheets {
   constructor() {
-    /** @type {Map<string, {canvas: any, ctx: CanvasRenderingContext2D, done: Uint8Array}>} */
+    /** @type {Map<string, {canvas: any, ctx: CanvasRenderingContext2D, res: number, done: Uint8Array}>} */
     this.sheets = new Map();
     /** @type {Map<string, {canvas: any, ctx: CanvasRenderingContext2D}>} */
     this.scratch = new Map();
@@ -114,8 +115,9 @@ export class TroopSheets {
     let s = this.sheets.get(key);
     if (!s) {
       const b = TROOP_ART[type].box;
-      const { canvas, ctx } = makeCanvas(b.w * COLS, b.h * DRAWN_DIRS.length);
-      s = { canvas, ctx, done: new Uint8Array(COLS * DRAWN_DIRS.length) };
+      const res = ART_RES.value;
+      const { canvas, ctx } = makeCanvas(b.w * COLS * res, b.h * DRAWN_DIRS.length * res);
+      s = { canvas, ctx, res, done: new Uint8Array(COLS * DRAWN_DIRS.length) };
       this.sheets.set(key, s);
     }
     return s;
@@ -134,15 +136,18 @@ export class TroopSheets {
     const col = frameCol(anim, frame);
     const cell = row * COLS + col;
     if (!s.done[cell]) {
-      const key = `${b.w}x${b.h}`;
+      const r = s.res;
+      const key = `${b.w}x${b.h}@${r}`;
       let tmp = this.scratch.get(key);
       if (!tmp) {
-        tmp = makeCanvas(b.w, b.h);
+        tmp = makeCanvas(b.w * r, b.h * r);
         this.scratch.set(key, tmp);
       }
-      tmp.ctx.clearRect(0, 0, b.w, b.h);
+      tmp.ctx.setTransform(1, 0, 0, 1, 0, 0);
+      tmp.ctx.clearRect(0, 0, b.w * r, b.h * r);
+      tmp.ctx.setTransform(r, 0, 0, r, 0, 0);
       drawTroopFrame(tmp.ctx, type, L, color, drawn, anim, col - ANIMS[anim].col);
-      s.ctx.drawImage(tmp.canvas, col * b.w, row * b.h);
+      s.ctx.drawImage(tmp.canvas, col * b.w * r, row * b.h * r);
       s.done[cell] = 1;
       this.drawnFrames += 1;
     }
@@ -162,19 +167,22 @@ export class TroopSheets {
     DRAW_STATS.sprites += 1;
     const b = art.box;
     const { s, row, col, flip } = this.prepare(type, level, color, dir, anim, frame);
-    const px = Math.round(x);
-    const py = Math.round(y);
+    const r = s.res;
+    // HD: weiche Bewegung ohne Einrasten auf Kunst-Pixel
+    const px = r > 1 ? x : Math.round(x);
+    const py = r > 1 ? y : Math.round(y);
     if (!flip) {
-      ctx.drawImage(s.canvas, col * b.w, row * b.h, b.w, b.h, px - b.ax, py - b.ay, b.w, b.h);
+      ctx.drawImage(s.canvas, col * b.w * r, row * b.h * r, b.w * r, b.h * r, px - b.ax, py - b.ay, b.w, b.h);
       return;
     }
     ctx.save();
     ctx.translate(px, py);
     ctx.scale(-1, 1);
-    ctx.drawImage(s.canvas, col * b.w, row * b.h, b.w, b.h, -b.ax, -b.ay, b.w, b.h);
+    ctx.drawImage(s.canvas, col * b.w * r, row * b.h * r, b.w * r, b.h * r, -b.ax, -b.ay, b.w, b.h);
     ctx.restore();
   }
 }
 
 /** Gemeinsame Truppen-Bögen aller Szenen (einmal zeichnen, überall nutzen). */
 export const SHARED_SHEETS = new TroopSheets();
+onArtResChange(() => { SHARED_SHEETS.sheets.clear(); SHARED_SHEETS.scratch.clear(); });

@@ -96,6 +96,18 @@ export function defeat(v, _p) {
 }
 
 /**
+ * Münze kommt an (Beute-Flug): kurzes helles Pling, jede weitere Münze
+ * einer Reihe einen Halbton höher (opt.step).
+ * @param {Voice} v @param {number} p @param {{step?: number}} [opt]
+ */
+export function coin(v, p, opt = {}) {
+  const n = 84 + Math.min(12, opt.step ?? 0);
+  tone(v, { type: 'triangle', freq: hz(n) * p, dur: 0.09, gain: 0.07 });
+  tone(v, { type: 'sine', freq: hz(n + 7) * p, at: 0.03, dur: 0.12, gain: 0.05 });
+  return 0.16;
+}
+
+/**
  * Alle Sounds mit Kanal und Namen (für den Sound-Test).
  * @type {Record<string, {fn: (v: Voice, p: number, opt?: any) => number, ch: 'sfx' | 'ui', label: string}>}
  */
@@ -110,6 +122,7 @@ export const SFX = {
   lifeLost: { fn: lifeLost, ch: 'ui', label: 'Leben weg' },
   victory: { fn: victory, ch: 'ui', label: 'Sieg' },
   defeat: { fn: defeat, ch: 'ui', label: 'Niederlage' },
+  coin: { fn: coin, ch: 'ui', label: 'Münze' },
   deploy: { fn: B.deploy, ch: 'sfx', label: 'Absetzen' },
   swordHit: { fn: B.swordHit, ch: 'sfx', label: 'Schwert' },
   bowString: { fn: B.bowString, ch: 'sfx', label: 'Bogen' },

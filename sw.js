@@ -8,7 +8,7 @@
  * Neue Version: wird im Hintergrund geladen und wartet; das Spiel zeigt
  * «Update verfügbar – neu laden» und schickt dann {type: 'skipWaiting'}.
  */
-const VERSION = '46491b9c369e';
+const VERSION = '8fddb8f1f2ce';
 const CACHE = `kobold-raid-${VERSION}`;
 const FILES = [
   "./",
@@ -86,6 +86,7 @@ const FILES = [
   "src/net/team.js",
   "src/net/validate.js",
   "src/net/worker-db.js",
+  "src/render/art-res.js",
   "src/render/atmosphere.js",
   "src/render/battle-fx.js",
   "src/render/building-renderer.js",
@@ -109,6 +110,8 @@ const FILES = [
   "src/render/fx/effects.js",
   "src/render/fx/particles.js",
   "src/render/fx/shots.js",
+  "src/render/ground-common.js",
+  "src/render/ground-hd.js",
   "src/render/ground.js",
   "src/render/iso.js",
   "src/render/palette.js",
@@ -131,6 +134,7 @@ const FILES = [
   "src/ui/battle-deploy.js",
   "src/ui/battle-hud.js",
   "src/ui/battle-jobs.js",
+  "src/ui/battle-juice.js",
   "src/ui/battle-launch.js",
   "src/ui/battle-overlays.js",
   "src/ui/battle-result-card.js",
@@ -142,6 +146,7 @@ const FILES = [
   "src/ui/build-coop.js",
   "src/ui/build-hud.js",
   "src/ui/build-info.js",
+  "src/ui/build-juice.js",
   "src/ui/build-launch.js",
   "src/ui/build-overlay.js",
   "src/ui/build-placer.js",
@@ -213,6 +218,7 @@ const FILES = [
   "src/ui/tutorial.js",
   "src/ui/ui-events.js",
   "data/kobold-layouts.js",
+  "assets/fonts/fredoka-600-latin.woff2",
   "assets/fonts/press-start-2p-latin.woff2",
   "icons/icon-192.png",
   "icons/icon-512.png"

@@ -34,7 +34,7 @@ import { TutorialOverlay } from './ui/tutorial.js';
 import { defaultStore } from './ui/match-save.js';
 import { wireAudio } from './ui/scene-audio.js';
 import { SoundTestScene } from './ui/sound-test-scene.js';
-import { qualityLevel } from './ui/settings.js';
+import { applyArtRes, qualityLevel } from './ui/settings.js';
 import { PERF } from './ui/perf-meter.js';
 import { Button } from './ui/button.js';
 import { minTouch } from './ui/pixel-ui.js';
@@ -52,6 +52,7 @@ const TICK_MS = 1000 / CONFIG.battle.ticksPerSecond;
 function boot() {
   const canvas = /** @type {HTMLCanvasElement} */ (document.getElementById('game'));
   const canvasView = new CanvasView(canvas);
+  applyArtRes(); // HD-Grafik je nach Qualität (Einstellungen)
   canvasView.ratioCap = () => qualityLevel().pixelRatio ?? CONFIG.view.maxPixelRatio;
   canvasView.resize();
   const scenes = new SceneManager();

@@ -12,6 +12,7 @@ import { TROOP_ART } from '../render/troops/index.js';
 import { pixelText, pixelWidth } from './pixel-font.js';
 import { UI, drawHeart, drawResource, drawStar, minTouch, pixelPanel } from './pixel-ui.js';
 import { SETTINGS } from './settings.js';
+import { drawStarBurst } from './battle-juice.js';
 
 /**
  * @typedef {object} HudState
@@ -25,6 +26,8 @@ import { SETTINGS } from './settings.js';
  * @property {{gold: number, energy: number} | null} loot
  * @property {number} timeMs         Uhr für Animationen
  * @property {boolean} replay
+ * @property {number} [percentPop] Hüpf-Faktor der Prozentzahl (1 = Ruhe)
+ * @property {number} [lootPop] Hüpf-Faktor der Beute-Anzeige
  */
 
 /**
@@ -42,6 +45,8 @@ export class BattleHud {
     this.topH = 56;
     /** Linkshänder-Modus: Seiten getauscht */
     this.flip = false;
+    /** Wohin Beute-Münzen fliegen (Bildschirm), gesetzt in drawTop */
+    this.coinTarget = { x: 0, y: 0 };
   }
 
   /**
@@ -97,7 +102,19 @@ export class BattleHud {
   drawTop(ctx, view, s) {
     this.drawLeft(ctx, s, view.width);
     this.drawCenter(ctx, view.width / 2, s);
-    if (s.loot) this.drawLoot(ctx, this.flip ? 8 + 96 : view.width - 8, this.touch + 14, s.loot);
+    this.coinTarget = { x: view.width / 2 - 50, y: 46 };
+    if (s.loot) {
+      const right = this.flip ? 8 + 96 : view.width - 8;
+      const y = this.touch + 14;
+      this.coinTarget = { x: right - 84, y: y + 10 };
+      const k = s.lootPop ?? 1;
+      ctx.save();
+      ctx.translate(right - 48, y + 18);
+      ctx.scale(k, k);
+      ctx.translate(-(right - 48), -(y + 18));
+      this.drawLoot(ctx, right, y, s.loot);
+      ctx.restore();
+    }
   }
 
   /** @param {CanvasRenderingContext2D} ctx @param {HudState} s @param {number} width */
@@ -131,11 +148,17 @@ export class BattleHud {
     ctx.scale(pulse, pulse);
     pixelText(ctx, text, 0, 0, { size: 20, align: 'center', color: urgent ? UI.red : UI.text });
     ctx.restore();
-    pixelText(ctx, `${s.percent} %`, cx - 34, 46, { size: 10, align: 'right' });
+    const pk = s.percentPop ?? 1;
+    ctx.save();
+    ctx.translate(cx - 50, 46);
+    ctx.scale(pk, pk);
+    pixelText(ctx, `${s.percent} %`, 16, 0, { size: 10, align: 'right', color: pk > 1.05 ? UI.gold : UI.text });
+    ctx.restore();
     for (let i = 0; i < 3; i++) {
       const since = s.starSince[i];
       const age = since < 0 ? 1e9 : s.timeMs - since;
       const k = age < 300 ? 1 + 0.8 * (1 - age / 300) : 1;
+      drawStarBurst(ctx, Math.round(cx - 12 + i * 22), 46, age);
       ctx.save();
       ctx.translate(Math.round(cx - 12 + i * 22), 46);
       ctx.scale(k, k);

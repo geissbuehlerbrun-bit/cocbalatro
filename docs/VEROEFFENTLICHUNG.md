@@ -1,6 +1,6 @@
 # Kobold-Raid veröffentlichen – Web-Version (GitHub Pages)
 
-Stand: 2026-12-18 · Spielversion 0.26.0
+Stand: 2026-12-18 · Spielversion 0.27.0
 
 Was der Code schon kann (erledigt von Claude):
 
@@ -61,13 +61,13 @@ Die Arbeit liegt auf dem Branch `claude/magical-brown-1twinr`.
 
 1. Auf github.com im Repository oben auf **Pull requests** → **New pull request**.
 2. **base:** `main` · **compare:** `claude/magical-brown-1twinr` → **Create pull request**.
-3. Titel z. B. «Veröffentlichung 0.26.0» → **Create pull request** → **Merge pull request** → **Confirm merge**.
+3. Titel z. B. «Veröffentlichung 0.27.0» → **Create pull request** → **Merge pull request** → **Confirm merge**.
 4. Oben auf **Actions** klicken: Der Lauf «Tests und GitHub Pages» startet.
    - Grüner Haken ✓ beim Job **test** und **deploy** → online.
    - Rotes ✗ → Lauf anklicken → roten Schritt aufklappen; es wird **nichts**
      veröffentlicht. Fehlermeldung an Claude geben.
 5. Spiel öffnen: `https://geissbuehlerbrun-bit.github.io/kobold-raid/` (bzw. `/cocbalatro/`).
-   Unten rechts im Titel muss `v0.26.0` stehen.
+   Unten rechts im Titel muss `v0.27.0` stehen.
 
 Später: jedes Mal, wenn etwas auf `main` gepusht wird, läuft das automatisch
 (oder von Hand: **Actions → Tests und GitHub Pages → Run workflow**).

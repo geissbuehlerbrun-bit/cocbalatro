@@ -25,7 +25,7 @@ test('sw.js ist aktuell (sonst: node tools/update-sw.mjs)', () => {
 test('Service Worker cacht alle Spieldateien, die es gibt', () => {
   const files = gameFiles();
   for (const f of ['index.html', 'styles.css', 'manifest.webmanifest', 'src/main.js', 'data/kobold-layouts.js',
-    'assets/fonts/press-start-2p-latin.woff2', 'icons/icon-192.png', 'icons/icon-512.png']) {
+    'assets/fonts/press-start-2p-latin.woff2', 'assets/fonts/fredoka-600-latin.woff2', 'icons/icon-192.png', 'icons/icon-512.png']) {
     assert(files.includes(f), f);
   }
   for (const f of files) assert(existsSync(new URL(f, ROOT)), `${f} fehlt`);

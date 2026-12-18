@@ -32,11 +32,14 @@ export class IconButton extends PixelButton {
     if (!this.visible) return;
     const o = this.pressedBy !== null ? 2 : 0;
     const fill = !this.enabled ? '#3a3430' : this.active ? UI.goldDark : this.fill;
+    ctx.save();
+    this.squash(ctx);
     pixelPanel(ctx, this.x, this.y + o, this.w, this.h, fill, this.active ? UI.gold : this.light);
     ctx.save();
     if (!this.enabled) ctx.globalAlpha = 0.45;
     drawIcon(ctx, /** @type {any} */ (this.icon), this.x + this.w / 2, this.y + this.h * 0.4 + o, Math.max(1.5, this.h / 22));
     pixelText(ctx, this.label, this.x + this.w / 2, this.y + this.h - 6 + o, { size: 5, align: 'center' });
+    ctx.restore();
     ctx.restore();
   }
 }

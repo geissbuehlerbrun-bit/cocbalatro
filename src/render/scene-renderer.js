@@ -24,6 +24,7 @@ import { TroopArtist } from './troops/troop-artist.js';
 import { FxDirector } from './fx/director.js';
 import { battleItems, scanRecent, villageItems } from './scene-items.js';
 import { DRAW_STATS } from './draw-stats.js';
+import { smoothFor } from './art-res.js';
 import { BACKGROUND, StaticLayer, itemRect, overlaps } from './static-layer.js';
 import { drawAtmosphere, teamStyle } from './atmosphere.js';
 
@@ -111,7 +112,7 @@ export class SceneRenderer {
     ctx.save();
     if (shake.x || shake.y) ctx.translate(shake.x, shake.y);
     applyCamera(ctx, cam);
-    ctx.imageSmoothingEnabled = false;
+    smoothFor(ctx);
     if (ground) this.ground.draw(ctx, cam.zoom);
     drawWorld(ctx);
     ctx.restore();
@@ -226,10 +227,12 @@ export class SceneRenderer {
    * @param {{grid?: boolean, held?: {x: number, y: number, size: number, ok: boolean} | null,
    *   team?: import('./palette.js').TeamColor, fill?: (b: any) => number, hide?: Set<number>,
    *   ghosts?: Array<{type: string, level: number, x: number, y: number, alpha: number, arms?: object}>,
-   *   under?: (ctx: CanvasRenderingContext2D) => void, over?: (ctx: CanvasRenderingContext2D) => void}} [opts]
+   *   under?: (ctx: CanvasRenderingContext2D) => void, over?: (ctx: CanvasRenderingContext2D) => void,
+   *   bounce?: (id: number) => {sx: number, sy: number} | null}} [opts]
    *   fill: Füllstand 0..4 der Lager; held und ghosts in Dorf-Koordinaten; hide = nicht zeichnen
    *   (wird gerade verschoben); ghosts = halbtransparente Vorschau (Bauen, Verschieben, Upgrade);
-   *   under/over = eigene Zeichnungen in Welt-Koordinaten vor bzw. nach den Gebäuden
+   *   under/over = eigene Zeichnungen in Welt-Koordinaten vor bzw. nach den Gebäuden;
+   *   bounce(id) = Streck-Faktoren eines federnden Gebäudes (null = in Ruhe)
    */
   renderVillage(ctx, village, opts = {}) {
     this.withWorld(ctx, (c) => {
@@ -245,7 +248,17 @@ export class SceneRenderer {
       this.lastItems = items;
       const list = items.filter((item) => !opts.hide?.has(item.id))
         .map((item) => ({ depth: depthKey(item.x, item.y, item.size), layer: LAYER.building,
-          draw: () => this.building(c, item) }));
+          draw: () => {
+            const k = opts.bounce?.(item.id);
+            if (!k) { this.building(c, item); return; }
+            const g = fieldToIso(item.x + item.size / 2, item.y + item.size / 2);
+            c.save();
+            c.translate(g.x, g.y);
+            c.scale(k.sx, k.sy);
+            c.translate(-g.x, -g.y);
+            this.building(c, item);
+            c.restore();
+          } }));
       for (const g of opts.ghosts ?? []) {
         const size = CONFIG.buildings[g.type].size;
         /** @type {DrawBuilding} */
@@ -272,7 +285,7 @@ export class SceneRenderer {
   buildingIcon(ctx, type, level, x, y, scale, team = 'blau') {
     const size = CONFIG.buildings[type].size;
     ctx.save();
-    ctx.imageSmoothingEnabled = false;
+    smoothFor(ctx);
     ctx.translate(Math.round(x), Math.round(y));
     ctx.scale(scale, scale);
     this.artist.draw(ctx, /** @type {any} */ ({ id: -1, type, level, x: -size / 2, y: -size / 2, size, team, fill: 3,

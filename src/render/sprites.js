@@ -9,6 +9,7 @@
  */
 import { CONFIG } from '../config.js';
 import { DRAW_STATS } from './draw-stats.js';
+import { ART_RES, onArtResChange } from './art-res.js';
 
 const STAGES = CONFIG.view.spriteZoomStages;
 /** Höchstens so viele Bilder im Cache; danach fliegen die ältesten raus. */
@@ -119,7 +120,8 @@ export class SpriteCache {
    * @returns {Sprite}
    */
   art(key, drawFn, w, h) {
-    return this.get(`px:${key}`, drawFn, w, h, 1);
+    // HD: feineres Canvas (ART_RES Pixel pro Kunst-Pixel), gleiche Zeichenbefehle
+    return this.get(`px:${key}`, drawFn, w, h, ART_RES.value);
   }
 
   /**
@@ -134,7 +136,8 @@ export class SpriteCache {
   drawArt(ctx, key, drawFn, w, h, x, y, ax, ay) {
     const sprite = this.art(key, drawFn, w, h);
     DRAW_STATS.sprites += 1;
-    ctx.drawImage(sprite.canvas, Math.round(x - ax), Math.round(y - ay), w, h);
+    if (sprite.stage > 1) ctx.drawImage(sprite.canvas, x - ax, y - ay, w, h);
+    else ctx.drawImage(sprite.canvas, Math.round(x - ax), Math.round(y - ay), w, h);
   }
 
   clear() {
@@ -144,3 +147,4 @@ export class SpriteCache {
 
 /** Gemeinsamer Sprite-Cache aller Szenen (Prompt 25: einmal zeichnen, überall nutzen). */
 export const SHARED_SPRITES = new SpriteCache();
+onArtResChange(() => SHARED_SPRITES.clear());

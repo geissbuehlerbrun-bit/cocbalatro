@@ -6,6 +6,7 @@
  * kleiner gezeichnet wird (Prompt 25).
  */
 import { drawPanel, THEME } from '../render/theme.js';
+import { CONFIG } from '../config.js';
 import { UI_EVENTS } from './ui-events.js';
 
 export class Button {
@@ -22,6 +23,28 @@ export class Button {
     this.h = 40;
     /** @type {number | null} Pointer, der den Knopf gerade drückt */
     this.pressedBy = null;
+    /** ms des letzten Loslassens (Knopf federt zurück) */
+    this.releasedAt = -1e9;
+  }
+
+  /**
+   * Feder-Effekt: gedrückt etwas kleiner, nach dem Loslassen kurz grösser.
+   * Verändert die Zeichen-Matrix um die Knopfmitte (vorher ctx.save()).
+   * @param {CanvasRenderingContext2D} ctx
+   */
+  squash(ctx) {
+    let k = 1;
+    if (this.pressedBy !== null) k = 0.93;
+    else {
+      const t = (performance.now() - this.releasedAt) / CONFIG.juice.buttonSquashMs;
+      if (t >= 0 && t < 1) k = 1 + 0.08 * Math.sin(t * Math.PI) * (1 - t);
+    }
+    if (k === 1) return;
+    const cx = this.x + this.w / 2;
+    const cy = this.y + this.h / 2;
+    ctx.translate(cx, cy);
+    ctx.scale(k, k);
+    ctx.translate(-cx, -cy);
   }
 
   /**
@@ -72,6 +95,7 @@ export class Button {
     if (e.id !== this.pressedBy) return false;
     if (e.type === 'up') {
       this.pressedBy = null;
+      this.releasedAt = performance.now();
       if (this.contains(e.x, e.y)) { UI_EVENTS.press(); this.onPress(); }
       return true;
     }
@@ -84,6 +108,8 @@ export class Button {
     Button.drawn.push(this);
     const pressed = this.pressedBy !== null;
     const offset = pressed ? 2 : 0;
+    ctx.save();
+    this.squash(ctx);
     drawPanel(ctx, this.x, this.y + offset, this.w, this.h, pressed ? THEME.buttonDown : THEME.button);
     ctx.fillStyle = THEME.text;
     // Schrift verkleinern, bis die Beschriftung in den Knopf passt
@@ -96,6 +122,7 @@ export class Button {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(this.label, this.x + this.w / 2, this.y + this.h / 2 + offset);
+    ctx.restore();
   }
 }
 

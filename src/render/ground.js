@@ -11,49 +11,13 @@ import { CONFIG } from '../config.js';
 import { BORDER, FIELD_SIZE, cellIndex } from '../core/grid.js';
 import { TILE_H, TILE_W, diamondPath, fieldToIso } from './iso.js';
 import { makeCanvas, zoomStage } from './sprites.js';
+import { isHd } from './art-res.js';
+import { PAL, hash, inField, inVillage } from './ground-common.js';
+import { hatchPatternHd, rockHd, softPatches, tileHd, treeHd } from './ground-hd.js';
 
 const DECOR = CONFIG.view.groundDecorTiles;
 /** Platz über dem obersten Feld für Baumkronen (Kunst-Pixel). */
 const TOP_MARGIN = 48;
-/** Warme Palette (HD-2D): sattes Gras, Erde, Stein, Wald. */
-const PAL = Object.freeze({
-  grass: ['#6f9a3c', '#76a141', '#6a9439', '#7aa446'],
-  grassLight: '#93bb57',
-  grassDark: '#577d2d',
-  rim: ['#566f2f', '#5b7533', '#52692c', '#5d7735'],
-  forest: ['#3f5a2a', '#435f2c', '#3b5527', '#466330'],
-  dirt: '#8b6a3e',
-  dirtDark: '#6e5230',
-  stone: '#a59d8c',
-  stoneDark: '#77705f',
-  trunk: '#5a3b22',
-  leaf: ['#2f5a2c', '#37672f', '#2a5028'],
-  leafLight: '#4f8a3d',
-  rock: '#8a8376',
-  rockLight: '#b3ab98',
-  hatch: 'rgba(240, 70, 50, 0.9)',
-});
-
-/**
- * Ganzzahliger Hash für Varianten (deterministisch aus Seed und Feld).
- * @param {number} x @param {number} y @param {number} seed
- */
-function hash(x, y, seed) {
-  let h = (x * 374761393 + y * 668265263 + seed * 2147483647) | 0;
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return (h ^ (h >>> 16)) >>> 0;
-}
-
-/** @param {number} fx @param {number} fy */
-function inVillage(fx, fy) {
-  return fx >= BORDER && fy >= BORDER && fx < FIELD_SIZE - BORDER && fy < FIELD_SIZE - BORDER;
-}
-
-/** @param {number} fx @param {number} fy */
-function inField(fx, fy) {
-  return fx >= 0 && fy >= 0 && fx < FIELD_SIZE && fy < FIELD_SIZE;
-}
-
 export class GroundLayer {
   /** @param {number} seed */
   constructor(seed = 1) {
@@ -75,6 +39,8 @@ export class GroundLayer {
     /** @type {CanvasPattern | null} */
     this.hatch = null;
     this.rebuilds = 0;
+    /** Mit HD-Grafik gezeichnet? (Wechsel → neu zeichnen) */
+    this.hd = false;
   }
 
   /**
@@ -83,8 +49,11 @@ export class GroundLayer {
    */
   ensure(zoom) {
     const stage = zoomStage(zoom);
-    if (this.canvas && stage === this.stage) return;
+    const hd = isHd();
+    if (this.canvas && stage === this.stage && hd === this.hd) return;
     this.stage = stage;
+    this.hd = hd;
+    this.hatch = null;
     const { canvas, ctx } = makeCanvas(this.w * stage, this.h * stage);
     ctx.scale(stage, stage);
     ctx.translate(this.ox, this.oy);
@@ -115,6 +84,7 @@ export class GroundLayer {
         this.tile(ctx, fx, fy);
       }
     }
+    if (this.hd) softPatches(ctx, this.seed);
     // Weicher Schatten des Waldrands aufs Feld
     ctx.save();
     ctx.beginPath();
@@ -141,6 +111,10 @@ export class GroundLayer {
    * @param {CanvasRenderingContext2D} ctx @param {number} fx @param {number} fy
    */
   tile(ctx, fx, fy) {
+    if (this.hd) {
+      tileHd(ctx, fx, fy, this.seed);
+      return;
+    }
     const h = hash(fx, fy, this.seed);
     const v = h & 3;
     const field = inField(fx, fy);
@@ -208,6 +182,7 @@ export class GroundLayer {
    * @param {number} h Hash
    */
   tree(ctx, x, y, height, h) {
+    if (this.hd) { treeHd(ctx, x, y, height, PAL.leaf[h % PAL.leaf.length]); return; }
     ctx.fillStyle = 'rgba(20, 18, 8, 0.28)';
     ctx.beginPath();
     ctx.ellipse(x + 2, y, 8, 3.5, 0, 0, Math.PI * 2);
@@ -232,6 +207,7 @@ export class GroundLayer {
 
   /** @param {CanvasRenderingContext2D} ctx @param {number} x @param {number} y @param {number} r */
   rock(ctx, x, y, r) {
+    if (this.hd) { rockHd(ctx, x, y, r); return; }
     ctx.fillStyle = 'rgba(20, 18, 8, 0.25)';
     ctx.beginPath();
     ctx.ellipse(x + 1, y + 1, r + 2, r / 2 + 1, 0, 0, Math.PI * 2);
@@ -289,6 +265,7 @@ export class GroundLayer {
    * @returns {CanvasPattern | null}
    */
   hatchPattern(ctx) {
+    if (this.hd) return hatchPatternHd(ctx);
     const { canvas, ctx: p } = makeCanvas(12, 12);
     p.fillStyle = 'rgba(210, 45, 30, 0.35)';
     p.fillRect(0, 0, 12, 12);

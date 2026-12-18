@@ -23,6 +23,8 @@ export function wireAudio(o = {}) {
   UI_EVENTS.press = () => playSfx('tap');
   UI_EVENTS.error = () => { playSfx('error'); buzz('error'); };
   UI_EVENTS.vibrate = (p) => { vibrate(p); };
+  UI_EVENTS.coin = (step) => playSfx('coin', { step, key: 'coin' });
+  UI_EVENTS.starBurst = () => vibrate(CONFIG.juice.starVibrateMs);
   const target = o.pointerTarget ?? globalThis.window;
   if (!target?.addEventListener) return;
   const unlock = () => AUDIO.unlock();

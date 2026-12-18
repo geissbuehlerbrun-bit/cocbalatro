@@ -8,6 +8,7 @@
  *   leftHanded  Linkshänder-Modus: Truppenleiste und Knöpfe gespiegelt
  * Ton, Lautstärken und Vibration liegen in src/audio/engine.js.
  */
+import { setArtRes } from '../render/art-res.js';
 import { CONFIG } from '../config.js';
 
 const KEY = 'koboldraid.settings';
@@ -68,10 +69,16 @@ export function toggleSetting(key) {
 export function cycleQuality() {
   SETTINGS.quality = QUALITIES[(QUALITIES.indexOf(SETTINGS.quality) + 1) % QUALITIES.length];
   save();
+  if (typeof window !== 'undefined') applyArtRes();
   return SETTINGS.quality;
 }
 
-/** Werte der aktuellen Qualitätsstufe. @returns {{particles: number, glow: boolean, fps: number}} */
+/** HD-Grafik passend zur Qualität einstellen (nur im Browser; Tests bleiben bei Pixel-Art). */
+export function applyArtRes() {
+  setArtRes(qualityLevel().artRes ?? 1);
+}
+
+/** Werte der aktuellen Qualitätsstufe. @returns {{particles: number, glow: boolean, fps: number, artRes?: number, pixelRatio?: number}} */
 export function qualityLevel() {
   return CONFIG.menus.quality[SETTINGS.quality] ?? CONFIG.menus.quality.hoch;
 }

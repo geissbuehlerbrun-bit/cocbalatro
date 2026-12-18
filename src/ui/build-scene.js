@@ -34,6 +34,7 @@ import { InfoBar, wallRow } from './panels/info-bar.js';
 import { openLayoutSlots } from './panels/layout-slots.js';
 import { ResearchPanel } from './panels/research-panel.js';
 import { ShopPanel } from './panels/shop-panel.js';
+import { BuildBounce } from './build-juice.js';
 import { openAllWalls, openGroupUpgrade, openUpgrade } from './panels/upgrade-dialog.js';
 
 const BU = CONFIG.buildUi;
@@ -86,6 +87,7 @@ export class BuildScene {
     this.againButton = new PixelButton('Nochmal', () => this.enter({}));
     this.backButton = new PixelButton('Zurück', () => scenes.go('sandbox'), { fill: '#5a4a3a', light: '#9a8a7a' });
     this.menuButton = new PixelButton('Menü', () => askMenu(this), { fill: '#5a4a3a', light: '#9a8a7a' });
+    this.bounce = new BuildBounce();
     loadPixelFont();
   }
 
@@ -100,6 +102,7 @@ export class BuildScene {
     this.managed = Boolean(params.managed);
     this.onMenu = params.onMenu ?? null;
     music('dorf');
+    this.bounce.reset();
     /** @type {number[]} */
     this.selection = [];
     /** @type {'shop' | 'army' | 'research' | null} */
@@ -366,6 +369,7 @@ export class BuildScene {
     this.checkHold(now);
     this.particles.update(this.renderer.dt);
     const vil = this.village;
+    this.bounce.update(vil, now);
     const p = this.placer;
     const ghosts = p.ghosts();
     const dlg = this.dialog.spec;
@@ -377,7 +381,7 @@ export class BuildScene {
     }
     const sel = new Set(this.selection);
     this.renderer.renderVillage(ctx, vil, {
-      grid: p.active, hide: p.hidden(), ghosts,
+      grid: p.active, hide: p.hidden(), ghosts, bounce: (id) => this.bounce.scaleOf(id, now),
       under: (c) => {
         for (const b of vil.buildings) {
           if (!sel.has(b.id) || b.x === null || b.y === null || p.hidden().has(b.id)) continue;

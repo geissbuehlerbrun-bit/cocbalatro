@@ -160,10 +160,13 @@ export class PixelButton extends Button {
     Button.drawn.push(this);
     const pressed = this.pressedBy !== null;
     const o = pressed ? 2 : 0;
+    ctx.save();
+    this.squash(ctx);
     pixelPanel(ctx, this.x, this.y + o, this.w, this.h, pressed ? UI.greenDark : this.fill, this.light);
     let size = 8;
     ctx.font = pixelFont(size);
     if (ctx.measureText(this.label).width > this.w - 10) size = 6;
     pixelText(ctx, this.label, this.x + this.w / 2, this.y + this.h / 2 + o + 1, { size, align: 'center' });
+    ctx.restore();
   }
 }

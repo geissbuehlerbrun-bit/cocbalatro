@@ -16,6 +16,7 @@ import { depthKey, diamondPath, fieldToIso } from './iso.js';
 import { makeCanvas } from './sprites.js';
 import { artBox } from './buildings/index.js';
 import { DRAW_STATS } from './draw-stats.js';
+import { onArtResChange, smoothFor } from './art-res.js';
 
 /** Hintergrund ausserhalb des Bodens (dunkler Wald). */
 export const BACKGROUND = '#1f2a16';
@@ -105,6 +106,8 @@ export class StaticLayer {
     /** Anzahl Neuaufbauten (ganz / Teilstücke), für Tests und Messung */
     this.fullBuilds = 0;
     this.partialBuilds = 0;
+    // neue Grafik-Auflösung: beim nächsten Bild ganz neu aufbauen
+    onArtResChange(() => { this.canvas = null; this.entries.clear(); this.sorted = []; });
   }
 
   /**
@@ -195,7 +198,7 @@ export class StaticLayer {
     const stage = g.stage;
     ctx.save();
     ctx.setTransform(stage, 0, 0, stage, g.ox * stage, g.oy * stage);
-    ctx.imageSmoothingEnabled = false;
+    smoothFor(ctx);
     if (rects) {
       ctx.beginPath();
       for (const r of rects) ctx.rect(r.x, r.y, r.w, r.h);

@@ -72,6 +72,7 @@ export const TEXT = Object.freeze({
       'Idee und Entwicklung: [NAMEN EINTRAGEN]',
       'Grafik, Figuren, Musik und Geräusche: alles im Code erzeugt.',
       'Schrift «Press Start 2P» von CodeMan38 – SIL Open Font License 1.1.',
+      'Schrift «Fredoka» von The Fredoka Project Authors – SIL Open Font License 1.1.',
       'Mehrspieler: Firebase JavaScript SDK (Google) – Apache-Lizenz 2.0.',
       'Store-Apps: Capacitor (Ionic) – MIT-Lizenz.',
       'Keine Werbung, kein Tracking, keine Käufe.',

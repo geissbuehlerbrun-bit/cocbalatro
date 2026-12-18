@@ -6,6 +6,7 @@
  * und Truppen, die die Federfalle aus dem Bild schleudert.
  * Positionen werden auf ganze Pixel gerundet (kein Flimmern).
  */
+import { smoothFor } from '../art-res.js';
 import { CONFIG } from '../../config.js';
 import { FP } from '../../core/fixed.js';
 import { fieldToIso } from '../iso.js';
@@ -257,7 +258,7 @@ export class TroopArtist {
    */
   icon(ctx, type, level, color, x, y, scale) {
     ctx.save();
-    ctx.imageSmoothingEnabled = false;
+    smoothFor(ctx);
     ctx.translate(Math.round(x), Math.round(y));
     ctx.scale(scale, scale);
     this.sheets.draw(ctx, type, level, color, 1, 'idle', 0, 0, 0);

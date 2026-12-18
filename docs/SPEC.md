@@ -372,7 +372,11 @@ Energie liegen, Verteidigungen 0.9–1.15 pro Gold.
   PvP/Leben/Blutmond, 2vs2) und «Nachschlagen» mit allen Werten, automatisch aus `CONFIG`.
 - Einstellungen (im Gerät): Lautstärken, Vibration, Bildschirmwackeln, Schadenszahlen,
   Grafikqualität (Hoch / Mittel / Sparsam = halbe Partikel, kein Leuchten, 30 FPS,
-  Bildschirm-Pixelverhältnis 1),
+  Bildschirm-Pixelverhältnis 1). Hoch und Mittel zeichnen in HD (`menus.quality.*.artRes`
+  = 3 bzw. 2 Bildpunkte pro Kunst-Pixel): Gebäude und Truppen geglättet mit weichem
+  Licht-Verlauf und feiner Kontur, ruhiger Rasen mit weichen Flecken, runde Felsen und Bäume,
+  feine Schraffur der roten Zone, Schrift «Fredoka» statt der Pixel-Schrift. Sparsam bleibt
+  im Pixel-Stil (artRes 1, «Press Start 2P»).
   Linkshänder-Modus (Truppenleiste und Knöpfe gespiegelt), Spielername,
   Tutorial-Hinweise zurücksetzen, Entwicklermodus.
 - Replays: Nach jedem Kampf werden Erstellungs-Parameter + Eingaben gespeichert (kein Zustand,
@@ -386,6 +390,13 @@ Energie liegen, Verteidigungen 0.9–1.15 pro Gold.
   Ergebnisse sind in Firebase nur einmal schreibbar). Der Host öffnet einen neuen Raum mit
   denselben Einstellungen und schreibt dessen Code als `meta.rematch` in den alten; wer
   «Revanche» drückt, folgt automatisch. Der Host startet in der Lobby.
+
+- Effekte, die sich gut anfühlen (`CONFIG.juice`, nur Anzeige): Druckwelle unter jedem
+  zerstörten Gebäude; aus Gebäuden (nicht Mauern) fliegen Münzen in die Beute-Anzeige
+  (im PvP zur Prozentzahl), jede mit hellem «Pling», Tonhöhe steigt bei Serien; Beute- und
+  Prozent-Anzeige hüpfen; neuer Stern mit Strahlenkranz und kurzer Vibration; Knöpfe
+  federn (gedrückt kleiner, beim Loslassen kurz grösser); in der Bauphase staucht und
+  federt ein Gebäude, wenn es neu gesetzt, verschoben oder verbessert wurde.
 
 ## 16 Leistung, Handy, PWA
 

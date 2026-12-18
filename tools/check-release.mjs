@@ -52,7 +52,7 @@ for (const [file, re] of /** @type {[string, RegExp][]} */ (NATIVE)) {
 }
 
 // 3) Seiten und Lizenzen
-for (const f of ['privacy.html', 'impressum.html', 'LICENSES/OFL-PressStart2P.txt', 'LICENSES/Apache-2.0-Firebase.txt', 'LICENSES/README.md']) {
+for (const f of ['privacy.html', 'impressum.html', 'LICENSES/OFL-PressStart2P.txt', 'LICENSES/OFL-Fredoka.txt', 'LICENSES/Apache-2.0-Firebase.txt', 'LICENSES/README.md']) {
   if (!existsSync(new URL(f, ROOT))) errors.push(`${f} fehlt`);
 }
 if (existsSync(new URL('privacy.html', ROOT))) {

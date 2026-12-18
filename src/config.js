@@ -399,6 +399,20 @@ export const CONFIG = deepFreeze({
     lootCountPerSecond: 6, // Live-Beute zählt mit diesem Anteil pro Sekunde nach
   },
 
+  // Effekte, die sich gut anfühlen sollen (nur Anzeige, keine SPEC-Zahlen)
+  juice: {
+    coinsPerSize: 3, // Münzen je Feld Kantenlänge eines zerstörten Gebäudes
+    maxCoins: 12, // höchstens so viele Münzen pro Gebäude
+    coinFlyMs: 650, // Flugzeit einer Münze zur Beute-Anzeige
+    coinStaggerMs: 45, // Abstand zwischen zwei Münzen
+    shockwaveMs: 420, // Druckwelle beim Zerstören
+    popMs: 260, // Prozent- und Beute-Anzeige hüpfen so lange
+    starBurstMs: 600, // Strahlen hinter einem neuen Stern
+    starVibrateMs: 30,
+    buttonSquashMs: 180, // Knopf federt nach dem Loslassen zurück
+    placeBounceMs: 380, // neues oder verbessertes Gebäude hüpft
+  },
+
   // Bauphase-Szene (Prompt 16): Anzeige und Bedienung, keine SPEC-Zahlen
   buildUi: {
     warnSeconds: 15, // darunter: Timer rot, Ticken jede Sekunde
@@ -460,7 +474,7 @@ export const CONFIG = deepFreeze({
     roomCodeLength: 4,
     rng: 'mulberry32',
     // Multiplayer-Unterbau (Prompt 19)
-    gameVersion: '0.26.0', // Spielversion, steht in rooms/{code}/meta/version (Prompt 22: andere Version = kein Beitritt; 0.25: A*-Begrenzung; 0.26: Balancing 2026-12-18, SPEC 17)
+    gameVersion: '0.27.0', // Spielversion, steht in rooms/{code}/meta/version (Prompt 22: andere Version = kein Beitritt; 0.25: A*-Begrenzung; 0.26: Balancing 2026-12-18, SPEC 17; 0.27: HD-Grafik, Effekte, Bugfixes)
     codeLetters: 'ABCDEFGHJKLMNPQRSTUVWXYZ', // ohne I und O (Verwechslung mit 1 und 0)
     roomTtlHours: 6, // danach ist ein Raum ungültig (auch in database.rules.json)
     createTries: 20, // so viele Codes werden höchstens ausprobiert
@@ -513,9 +527,10 @@ export const CONFIG = deepFreeze({
     shareMaxChars: 12000, // längster Teilen-Code in der Adresse
     // Grafikqualität: Anteil der Partikel, Leucht-Effekte, Bildrate (0 = frei)
     quality: {
-      hoch: { particles: 1, glow: true, fps: 0 },
-      mittel: { particles: 0.6, glow: true, fps: 0 },
-      sparsam: { particles: 0.5, glow: false, fps: 30, pixelRatio: 1 }, // Prompt 25: halbe Partikel, DPR 1
+      // artRes: Pixel pro Kunst-Pixel der Sprites (HD-Grafik; 1 = klassische Pixel-Art)
+      hoch: { particles: 1, glow: true, fps: 0, artRes: 3 },
+      mittel: { particles: 0.6, glow: true, fps: 0, artRes: 2 },
+      sparsam: { particles: 0.5, glow: false, fps: 30, pixelRatio: 1, artRes: 1 }, // Prompt 25: halbe Partikel, DPR 1
     },
   },
 

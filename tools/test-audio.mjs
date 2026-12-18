@@ -160,7 +160,7 @@ test('Jeder Sound läuft ohne ungültige Werte (alle Varianten)', () => {
     }
   }
   assert(ctx().started > 300, `viele Quellen gestartet (${ctx().started})`);
-  assertEqual(Object.keys(SFX).length, 28, 'alle Sounds aus dem Auftrag');
+  assertEqual(Object.keys(SFX).length, 29, 'alle Sounds aus dem Auftrag (+ Münze)');
 });
 
 test('Musik: drei Stücke + Titel, je 60–90 s, nahtlos, bekannte Instrumente', () => {

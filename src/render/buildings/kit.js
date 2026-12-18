@@ -6,8 +6,13 @@
  *
  * Isometrie 2:1: eine Grundfläche mit halber Breite hw hat die halbe Höhe hw/2.
  * Licht oben links: Oberseite Ton 0, linke Fläche Ton 1, rechte Fläche Ton 2.
+ *
+ * HD-Grafik (ART_RES > 1): dieselben Befehle zeichnen als glatte Vektor-Formen
+ * in ein feineres Canvas (Kantenglättung, kein Runden auf ganze Pixel), Flächen
+ * bekommen einen sanften Lichtverlauf.
  */
 import { OUTLINE, SHINE, TEAM } from '../palette.js';
+import { ART_RES } from '../art-res.js';
 
 /** @typedef {readonly string[]} Tones */
 
@@ -21,17 +26,41 @@ export class Kit {
     this.ctx = ctx;
     this.gx = gx;
     this.gy = gy;
+    /** glatte Vektor-Formen statt ganzer Pixel */
+    this.hd = ART_RES.value > 1;
+  }
+
+  /**
+   * Farbe für eine Fläche: in HD ein leichter Verlauf von hell (oben links)
+   * nach dunkler (unten rechts), sonst die Farbe selbst.
+   * @param {string} c @param {number} x0 @param {number} y0 @param {number} x1 @param {number} y1
+   * @returns {string | CanvasGradient}
+   */
+  shade(c, x0, y0, x1, y1) {
+    if (!this.hd || c[0] !== '#' || (x1 - x0) * (y1 - y0) < 12) return c;
+    const g = this.ctx.createLinearGradient(x0, y0, x1, y1);
+    g.addColorStop(0, tint(c, 0.12));
+    g.addColorStop(1, tint(c, -0.12));
+    return g;
   }
 
   /** @param {number} x @param {number} y @param {string} c */
   px(x, y, c) {
     this.ctx.fillStyle = c;
+    if (this.hd) { this.ctx.fillRect(this.gx + x, this.gy + y, 1, 1); return; }
     this.ctx.fillRect(Math.round(this.gx + x), Math.round(this.gy + y), 1, 1);
   }
 
   /** @param {number} x @param {number} y @param {number} w @param {number} h @param {string} c */
   rect(x, y, w, h, c) {
     if (w <= 0 || h <= 0) return;
+    if (this.hd) {
+      const X = this.gx + x;
+      const Y = this.gy + y;
+      this.ctx.fillStyle = this.shade(c, X, Y, X + w, Y + h);
+      this.ctx.fillRect(X, Y, w, h);
+      return;
+    }
     this.ctx.fillStyle = c;
     this.ctx.fillRect(Math.round(this.gx + x), Math.round(this.gy + y), Math.round(w), Math.round(h));
   }
@@ -43,6 +72,19 @@ export class Kit {
    */
   poly(pts, c) {
     const p = pts.map(([x, y]) => [this.gx + x, this.gy + y]);
+    if (this.hd) {
+      const ctx = this.ctx;
+      let x0 = Infinity; let y0 = Infinity; let x1 = -Infinity; let y1 = -Infinity;
+      ctx.beginPath();
+      p.forEach(([x, y], i) => {
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
+      });
+      ctx.closePath();
+      ctx.fillStyle = this.shade(c, x0, y0, x1, y1);
+      ctx.fill();
+      return;
+    }
     let y0 = Infinity;
     let y1 = -Infinity;
     for (const [, y] of p) {
@@ -73,6 +115,16 @@ export class Kit {
    * @param {number} cx @param {number} cy @param {number} rx @param {number} ry @param {string} c
    */
   ellipse(cx, cy, rx, ry, c) {
+    if (this.hd) {
+      const ctx = this.ctx;
+      const x = this.gx + cx;
+      const y = this.gy + cy;
+      ctx.beginPath();
+      ctx.ellipse(x, y, Math.max(0.3, rx), Math.max(0.3, ry), 0, 0, Math.PI * 2);
+      ctx.fillStyle = this.shade(c, x - rx, y - ry, x + rx, y + ry);
+      ctx.fill();
+      return;
+    }
     this.ctx.fillStyle = c;
     const x0 = this.gx + cx;
     const y0 = this.gy + cy;
@@ -86,6 +138,7 @@ export class Kit {
 
   /** Bresenham-Linie. @param {number} x0 @param {number} y0 @param {number} x1 @param {number} y1 @param {string} c */
   line(x0, y0, x1, y1, c) {
+    if (this.hd) { this.stroke(x0, y0, x1, y1, 1, c); return; }
     let ax = Math.round(x0);
     let ay = Math.round(y0);
     const bx = Math.round(x1);
@@ -109,11 +162,27 @@ export class Kit {
    * @param {number} x0 @param {number} y0 @param {number} x1 @param {number} y1 @param {number} w @param {string} c
    */
   thick(x0, y0, x1, y1, w, c) {
+    if (this.hd) { this.stroke(x0, y0, x1, y1, w, c); return; }
     const h = Math.floor(w / 2);
     for (let o = -h; o < w - h; o++) {
       if (Math.abs(x1 - x0) >= Math.abs(y1 - y0)) this.line(x0, y0 + o, x1, y1 + o, c);
       else this.line(x0 + o, y0, x1 + o, y1, c);
     }
+  }
+
+  /**
+   * Glatte Linie (nur HD): Mitte der Pixel wie bei Bresenham.
+   * @param {number} x0 @param {number} y0 @param {number} x1 @param {number} y1 @param {number} w @param {string} c
+   */
+  stroke(x0, y0, x1, y1, w, c) {
+    const ctx = this.ctx;
+    ctx.beginPath();
+    ctx.moveTo(this.gx + x0 + 0.5, this.gy + y0 + 0.5);
+    ctx.lineTo(this.gx + x1 + 0.5, this.gy + y1 + 0.5);
+    ctx.strokeStyle = c;
+    ctx.lineWidth = w;
+    ctx.lineCap = 'round';
+    ctx.stroke();
   }
 
   /**
@@ -245,12 +314,49 @@ export class Kit {
 }
 
 /**
+ * Farbe aufhellen (k > 0) oder abdunkeln (k < 0). @param {string} hex #rrggbb @param {number} k
+ * @returns {string}
+ */
+export function tint(hex, k) {
+  const n = parseInt(hex.slice(1, 7), 16);
+  const f = (/** @type {number} */ v) => Math.round(k >= 0 ? v + (255 - v) * k : v * (1 + k));
+  return `rgb(${f((n >> 16) & 255)},${f((n >> 8) & 255)},${f(n & 255)})`;
+}
+
+/**
+ * HD-Umriss: dunkle Silhouette leicht versetzt hinter das Bild legen
+ * (weicher, gleichmässig dünner Rand statt Pixel-Treppe).
+ * @param {CanvasRenderingContext2D} ctx
+ */
+function outlineHd(ctx) {
+  const c = /** @type {any} */ (ctx.canvas);
+  const W = c.width;
+  const H = c.height;
+  const sil = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(W, H) : Object.assign(document.createElement('canvas'), { width: W, height: H });
+  const g = /** @type {CanvasRenderingContext2D} */ (sil.getContext('2d'));
+  g.drawImage(c, 0, 0);
+  g.globalCompositeOperation = 'source-in';
+  g.fillStyle = OUTLINE;
+  g.fillRect(0, 0, W, H);
+  const d = Math.max(1, ART_RES.value * 0.6);
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalCompositeOperation = 'destination-over';
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    ctx.drawImage(sil, Math.cos(a) * d, Math.sin(a) * d);
+  }
+  ctx.restore();
+}
+
+/**
  * Macht aus einem fertig gezeichneten Sprite echte Pixel-Art: Alpha nur
  * 0 oder 255 (keine Halbtöne) und ein 1-Pixel-Umriss rundherum.
  * @param {CanvasRenderingContext2D} ctx
  * @param {number} w @param {number} h Pixel
  */
 export function outlineSprite(ctx, w, h) {
+  if (ART_RES.value > 1) { outlineHd(ctx); return; }
   const img = ctx.getImageData(0, 0, w, h);
   const d = img.data;
   for (let i = 3; i < d.length; i += 4) d[i] = d[i] >= 110 ? 255 : 0;
