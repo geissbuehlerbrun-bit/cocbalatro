@@ -146,7 +146,7 @@ export const CONFIG = deepFreeze({
       attackInterval: 15, range: 3, speed: 1.6, target: 'any', cost: 100, kaserneLevel: 4,
       splashRadius: 1 }),
     bombenballon: troop({ id: 'bombenballon', name: 'Bombenballon', slots: 4, hp: 380, dps: 50,
-      attackInterval: 20, range: 0.6, speed: 1.0, target: 'defense', cost: 120, kaserneLevel: 4,
+      attackInterval: 20, range: 0.6, speed: 1.0, target: 'defense', cost: 108, kaserneLevel: 4,
       air: true, splashRadius: 1 }),
     heiler: troop({ id: 'heiler', name: 'Heiler', slots: 5, hp: 300, dps: 0,
       attackInterval: 5, range: 4, speed: 1.5, target: 'follow', cost: 110, kaserneLevel: 5,
@@ -183,7 +183,7 @@ export const CONFIG = deepFreeze({
       dps: 22, attackInterval: 30, range: 11, minRange: 4, hitsGround: true, splashRadius: 1.5,
       cost: 180, maxLevel: 5 }),
     luftabwehr: building({ id: 'luftabwehr', projectileTicks: 4, name: 'Luftabwehr', category: 'defense', size: 3, hp: 680,
-      dps: 80, attackInterval: 10, range: 10, hitsAir: true, cost: 120, maxLevel: 5 }),
+      dps: 80, attackInterval: 10, range: 10, hitsAir: true, cost: 135, maxLevel: 5 }),
     flammenwerfer: building({ id: 'flammenwerfer', projectileTicks: 0, name: 'Flammenwerfer', category: 'defense', size: 2,
       hp: 610, dps: 47, attackInterval: 2, range: 4, hitsGround: true, coneDeg: 60, cost: 160, maxLevel: 5 }),
     blitzturm: building({ id: 'blitzturm', projectileTicks: 0, name: 'Blitzturm', category: 'defense', size: 2, hp: 540,
@@ -237,7 +237,7 @@ export const CONFIG = deepFreeze({
     kobold_energiespeicher: building({ id: 'kobold_energiespeicher', name: 'Kobold-Energiespeicher',
       category: 'economy', size: 3, hp: 400, lootResource: 'energy', kobold: true,
       hpBonusPctPerLevel: KOBOLD_LEVEL_BONUS_PCT, cost: 0, maxLevel: 5 }),
-    kobold_huette: building({ id: 'kobold_huette', name: 'Hütte', category: 'other', size: 2, hp: 200,
+    kobold_huette: building({ id: 'kobold_huette', name: 'Hütte', category: 'other', size: 2, hp: 230,
       kobold: true, hpBonusPctPerLevel: KOBOLD_LEVEL_BONUS_PCT, cost: 0, maxLevel: 5 }),
   },
 
@@ -330,7 +330,7 @@ export const CONFIG = deepFreeze({
     minBorder: 3,
     loot: { townHallPct: 20, storagesPct: 80 },
     camp: {
-      townHallHp: 1000,
+      townHallHp: 1150,
       buildings: {
         kobold_rathaus: 1, kanone: 1, bogenturm: 1, mauer: 10, kobold_goldlager: 2,
         kobold_energiespeicher: 1, kobold_huette: 3,
@@ -460,7 +460,7 @@ export const CONFIG = deepFreeze({
     roomCodeLength: 4,
     rng: 'mulberry32',
     // Multiplayer-Unterbau (Prompt 19)
-    gameVersion: '0.25.0', // Spielversion, steht in rooms/{code}/meta/version (Prompt 22: andere Version = kein Beitritt; 0.25: A*-Begrenzung)
+    gameVersion: '0.26.0', // Spielversion, steht in rooms/{code}/meta/version (Prompt 22: andere Version = kein Beitritt; 0.25: A*-Begrenzung; 0.26: Balancing 2026-12-18, SPEC 17)
     codeLetters: 'ABCDEFGHJKLMNPQRSTUVWXYZ', // ohne I und O (Verwechslung mit 1 und 0)
     roomTtlHours: 6, // danach ist ein Raum ungültig (auch in database.rules.json)
     createTries: 20, // so viele Codes werden höchstens ausprobiert

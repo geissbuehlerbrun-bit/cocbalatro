@@ -52,7 +52,7 @@ Prüfsumme des Stresskampfs unverändert (3173498207).
 - Räumliches Raster (`src/core/spatial.js`) für die Zielsuche der Truppen und
   Verteidigungen; liefert dieselben Ziele (nächstes, Gleichstand kleinere ID).
 - Höchstens 20 neue A*-Suchen pro Tick (SPEC 9); Rest im nächsten Tick,
-  in Truppen-ID-Reihenfolge; Spielversion 0.25.0.
+  in Truppen-ID-Reihenfolge; Spielversion 0.25.0 (seit 0.26.0 Balancing, SPEC 17).
 - Geschoss-Pool (`src/core/pools.js`), keine Listen-Kopien pro Tick,
   A*-Arbeitsspeicher wird wiederverwendet. Ereignisse bleiben für Replays und
   Effekte gespeichert, werden aber nicht mehr kopiert.

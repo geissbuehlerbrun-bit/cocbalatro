@@ -62,10 +62,11 @@ Für alle, die mit Claude Code an Kobold-Raid weiterbauen. Claude liest zuerst
 
 ## Offen
 
-- **Balance** (`docs/balance-report.md`, 25/36 Zielwerte): turtle gewinnt zu oft
-  (84 %), masse und luft zu selten; 3-Sterne-Quote im PvP 40 % (Ziel < 15 %);
-  Heiler, Greif und Steingolem werden von den Bots nie gebaut, weil Matches vor
-  Kaserne 5–6 enden.
+- **Balance** (`docs/balance-report.md`, 26/36 Zielwerte; Verlauf in SPEC 17):
+  turtle gewinnt zu oft (84 %), masse und luft zu selten; 3-Sterne-Quote im PvP
+  40 % (Ziel < 15 %); Heiler, Greif und Steingolem werden nie gebaut. Nur über
+  Zahlen in `config.js` nicht lösbar – braucht einen Entscheid zu Bot-Strategien,
+  Limits oder Ablauf.
 - **Noch nicht gebaut**: neutraler Server für öffentliches Matchmaking (siehe `docs/NETZWERK.md`, «Grenze»).
 - **Firebase**: `src/net/firebase-config.js` ausfüllen und Regeln hochladen (`docs/FIREBASE.md`);
   bis dahin läuft der Mehrspieler im Offline-Testmodus (ein Tab).

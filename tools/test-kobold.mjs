@@ -24,11 +24,11 @@ test('Je 4 Layouts pro Art mit Namen und eindeutigen IDs', () => {
   }
 });
 
-test('Ante 1: Zusammensetzung wie SPEC 7, alles Stufe 1, Rathaus 1000/1500 HP', () => {
+test('Ante 1: Zusammensetzung wie SPEC 7, alles Stufe 1, Rathaus 1150/1500 HP', () => {
   const lager = buildKoboldVillage('lager', 'lager-1', 1);
   for (const [type, n] of Object.entries(CONFIG.kobold.camp.buildings)) assertEqual(count(lager, type), n, `Lager ${type}`);
   assert(lager.buildings.every((b) => b.level === 1), 'Stufe 1');
-  assertEqual(lager.buildings.find((b) => b.type === 'kobold_rathaus')?.hp, 1000, 'Lager-Rathaus');
+  assertEqual(lager.buildings.find((b) => b.type === 'kobold_rathaus')?.hp, 1150, 'Lager-Rathaus');
   const festung = buildKoboldVillage('festung', 'festung-3', 1);
   for (const [type, n] of Object.entries(CONFIG.kobold.fortress.buildings)) assertEqual(count(festung, type), n, `Festung ${type}`);
   assertEqual(festung.buildings.find((b) => b.type === 'kobold_rathaus')?.hp, 1500, 'Festungs-Rathaus');
@@ -59,9 +59,9 @@ test('Stufe = Ante, höchstens 5; HP +20 % pro Stufe im Kampf', () => {
   const hall = battle.buildings.find((b) => b.type === 'kobold_rathaus');
   const store = battle.buildings.find((b) => b.type === 'kobold_goldlager');
   const hut = battle.buildings.find((b) => b.type === 'kobold_huette');
-  assertEqual(hall?.maxHp100, 120000, 'Rathaus 1000 × 1.2');
+  assertEqual(hall?.maxHp100, 138000, 'Rathaus 1150 × 1.2');
   assertEqual(store?.maxHp100, 48000, 'Goldlager 400 × 1.2');
-  assertEqual(hut?.maxHp100, 24000, 'Hütte 200 × 1.2');
+  assertEqual(hut?.maxHp100, 27600, 'Hütte 230 × 1.2');
 });
 
 test('Beute: Faktor pro Ante, 20 % Rathaus / 80 % Lager', () => {

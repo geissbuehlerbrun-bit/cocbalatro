@@ -53,16 +53,16 @@ test('Spawn: 5 Ticks warten, dann unterwegs', () => {
   assert(!isTargetableBy(k, { type: 'luftabwehr' }), 'Luftabwehr trifft keinen Boden');
 });
 
-test('1 Krieger zerstört eine Hütte (200 HP) in 15 Schlägen', () => {
+test('1 Krieger zerstört eine Hütte (230 HP) in 17 Schlägen', () => {
   const battle = createBattleState([{ id: 1, type: 'kobold_huette', x: 10, y: 10 }]);
   const k = spawnTroop(battle, 'krieger', 1, ...at(2, 13));
   const hut = getBuilding(battle, 1);
   run(battle, 600, () => !hut.alive);
   assert(!hut.alive, 'Hütte steht noch');
   const hits = eventsOf(battle, 'hit').filter((e) => e.from === k.id && e.to === 1);
-  assertEqual(hits.length, 15, 'Schläge');
+  assertEqual(hits.length, 17, 'Schläge');
   for (let i = 1; i < hits.length; i++) assertEqual(hits[i].tick - hits[i - 1].tick, 10, 'Abstand zwischen Schlägen');
-  assertEqual(hits.reduce((s, e) => s + e.dmg, 0), 20000, 'Gesamtschaden hp100');
+  assertEqual(hits.reduce((s, e) => s + e.dmg, 0), 23000, 'Gesamtschaden hp100');
   assertEqual(eventsOf(battle, 'destroyed').length, 1, 'destroyed-Event');
 });
 
@@ -90,14 +90,14 @@ test('Sprengmeister sprengt eine Mauer St. 1 (300 HP) mit einer Explosion', () =
   assertEqual(eventsOf(battle, 'explode').length, 1, 'Explosionen');
   assert(!getBuilding(battle, 2).alive, 'Mauer steht noch');
   assertEqual(s.state, 'removed', 'Sprengmeister lebt noch');
-  assertEqual(getBuilding(battle, 1).hp100, 20000, 'Hütte ausserhalb r 1.5 getroffen');
+  assertEqual(getBuilding(battle, 1).hp100, 23000, 'Hütte ausserhalb r 1.5 getroffen');
 });
 
 test('Sprengmeister ohne Mauern explodiert am nächsten Gebäude mit 60', () => {
   const battle = createBattleState([{ id: 1, type: 'kobold_huette', x: 10, y: 10 }]);
   const s = spawnTroop(battle, 'sprengmeister', 1, ...at(2, 13));
   run(battle, 400, () => s.state === 'removed');
-  assertEqual(getBuilding(battle, 1).hp100, 20000 - 6000, 'Hütte nach Explosion');
+  assertEqual(getBuilding(battle, 1).hp100, 23000 - 6000, 'Hütte nach Explosion');
 });
 
 test('Golem-Tod erzeugt 2 Mini-Golems', () => {

@@ -75,7 +75,7 @@ werden (keine Rückerstattung).
 | Schildträger | 5 | 800 | 22 | 1.5 s | 0.6 | 1.2 | nur Verteidigungen | 100 | 3 |
 | Katapult | 3 | 120 | 30, Fläche r 1 | 2.5 s | 8 | 0.8 | nächstes Gebäude, schiesst über Mauern | 90 | 3 |
 | Magier | 4 | 110 | 42, Fläche r 1 | 1.5 s | 3 | 1.6 | nächstes Gebäude | 100 | 4 |
-| Bombenballon (Luft) | 4 | 380 | 50, Fläche r 1 | 2.0 s | 0.6 | 1.0 | nur Verteidigungen | 120 | 4 |
+| Bombenballon (Luft) | 4 | 380 | 50, Fläche r 1 | 2.0 s | 0.6 | 1.0 | nur Verteidigungen | 108 | 4 |
 | Heiler (Luft) | 5 | 300 | heilt 30/s in r 2 | 0.5 s | 4 | 1.5 | folgt nächster Bodentruppe | 110 | 5 |
 | Greif (Luft) | 6 | 500 | 45 | 1.0 s | 1.0 | 2.0 | nächstes Gebäude | 150 | 5 |
 | Steingolem | 12 | 2400 | 25 | 2.0 s | 0.6 | 0.8 | nur Verteidigungen | 220 | 6 |
@@ -104,7 +104,7 @@ Verteidigungen (max. Stufe 5):
 | Kanone | 3×3 | 570 | 54 | 0.8 s | 7 | Boden | 120 |
 | Bogenturm | 3×3 | 510 | 30 | 0.5 s | 9 | Boden + Luft | 130 |
 | Mörser | 3×3 | 610 | 22, Fläche r 1.5 | 3.0 s | 4 bis 11 | Boden | 180 |
-| Luftabwehr | 3×3 | 680 | 80 | 1.0 s | 10 | nur Luft | 120 |
+| Luftabwehr | 3×3 | 680 | 80 | 1.0 s | 10 | nur Luft | 135 |
 | Flammenwerfer | 2×2 | 610 | 47, Kegel 60° | 0.2 s | 4 | Boden | 160 |
 | Blitzturm | 2×2 | 540 | 61 | 0.6 s | 6 | Boden + Luft | 220 |
 | Ballista | 3×3 | 680 | 81 | 3.0 s | 12 | Boden | 220 |
@@ -186,7 +186,7 @@ Alle Spieler eines Matches greifen in derselben Runde dasselbe Layout an
 % im Kobold-Rathaus, 80 % verteilt auf Goldlager (Gold) bzw. Energiespeicher
 (Energie); Auszahlung anteilig zum zugefügten Schaden an diesen Gebäuden.
 
-Kobold-Lager (Ante 1): Rathaus 1000 HP, 1 Kanone, 1 Bogenturm, 10 Mauern, 2
+Kobold-Lager (Ante 1): Rathaus 1150 HP, 1 Kanone, 1 Bogenturm, 10 Mauern, 2
 Goldlager, 1 Energiespeicher, 3 Hütten. Ziel mit Startarmee: 60–80 %.
 
 Kobold-Festung (Ante 1): Rathaus 1500 HP, 2 Kanonen, 1 Bogenturm, 1 Mörser, 1
@@ -199,7 +199,7 @@ bekommt ab Ante 2 je 1 Verteidigung mehr (abwechselnd Bogenturm, Kanone).
 
 Kobold-Verteidigungen haben 74 % der HP und des Schadens der Spieler-Verteidigungen.
 
-Kobold-Gebäude: Goldlager 400 HP, Energiespeicher 400 HP, Hütte 200 HP, +20 %
+Kobold-Gebäude: Goldlager 400 HP, Energiespeicher 400 HP, Hütte 230 HP, +20 %
 pro Stufe.
 
 ## 8 Tutorial (Bauphase A in Ante 1)
@@ -397,4 +397,35 @@ Energie liegen, Verteidigungen 0.9–1.15 pro Gold.
 - PWA: Manifest (Querformat, Vollbild, Icons 192/512), Service Worker mit versioniertem Cache
   aller Spieldateien; Einzelspieler startet offline, Mehrspieler braucht Internet. Neue Version
   → «Update verfügbar – neu laden».
+
+## 17 Balancing-Verlauf
+
+### 2026-12-18 · Version 0.26.0 · Bot-Test (`tools/bot-test.mjs`, Seed 1)
+
+Regeln des Durchlaufs: nur Werte in `src/config.js`, höchstens 3 Änderungen pro
+Runde, je höchstens 10–15 %, Reihenfolge Kosten → HP → Schaden → Reichweite;
+nach jeder Runde 1000 Matches; Runden, die einen anderen Zielwert
+verschlechtern, werden zurückgenommen; höchstens 5 Runden.
+
+| Runde | Änderungen | Ergebnis (3 Leben, 1000 Matches) | Entscheid |
+|---|---|---|---|
+| 1 | Bogenturm 130 → 115 Gold, Luftabwehr 120 → 135 Gold, Kobold-Lager-Rathaus 1000 → 1150 HP | 24/36; luft 26 → 22 %, ausgeglichen > 65 % | zurück |
+| 2 | Bogenschütze 25 → 22 Energie, Flammenwerfer 160 → 180 Gold, Kanone 120 → 135 Gold | 24/36; PvP-Schnitt 69.8 %, 3 Sterne 42.7 % | zurück |
+| 3 | Rathaus 1500 → 1725 HP, Kaserne 500 → 575 HP, Kobold-Lager-Rathaus 1150 HP | 24/36; ausgeglichen > 65 %, luft 22.6 % | zurück (nur Lager-Rathaus behalten) |
+| 4 | Mörser 22 → 19, Flammenwerfer 47 → 41, Bombe 60 → 52 Schaden | 24/36; masse 19 → 27 %, aber turtle 86.8 %, PvP 68.8 %, 3 Sterne 41.1 % | zurück |
+| 5 | Hütte 200 → 230 HP, Luftabwehr 120 → 135 Gold, Bombenballon 120 → 108 Energie (+ Lager-Rathaus 1150 HP) | 26/36; Kobold-Lager 75 % | behalten |
+
+Gültige Änderungen: Kobold-Lager-Rathaus 1150 HP, Hütte 230 HP, Luftabwehr
+135 Gold, Bombenballon 108 Energie. Schlussmessung 2000 Matches: 3 Leben
+25/36 → 26/36, 1 Leben 15/35 → 16/35 (Bericht: `docs/balance-report.md`).
+
+Befund: Mit den heutigen Bot-Strategien lassen sich die Zielwerte nicht nur über
+Zahlen erreichen. turtle (70 % Verteidigung) gewinnt bei jeder geprüften
+Änderung über 80 %, während masse und luft kaum verteidigen und im PvP
+fast alles verlieren (PvP-Schnitt 67 %, 3 Sterne 40 %). Schwächere
+Verteidigungen senken turtle nicht, erhöhen aber PvP-Prozent und 3-Sterne-Quote;
+stärkere Verteidigungen tun das Umgekehrte. Heiler, Greif und Steingolem
+erscheinen nie, weil die Matches (Ø 4 Antes) vor Kaserne 5–6 enden. Nächster
+Schritt braucht einen Entscheid ausserhalb von `config.js` (Bot-Strategien,
+Limits oder Ablauf).
 
