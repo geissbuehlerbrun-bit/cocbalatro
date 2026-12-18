@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Kobold-Raid</string>
+    <string name="title_activity_main">Kobold-Raid</string>
+    <string name="package_name">ch.koboldraid.game</string>
+    <string name="custom_url_scheme">ch.koboldraid.game</string>
+</resources>

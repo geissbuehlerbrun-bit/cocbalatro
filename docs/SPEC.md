@@ -364,7 +364,10 @@ Energie liegen, Verteidigungen 0.9–1.15 pro Gold.
   und Klick-Ton. Szenenwechsel mit Pixel-Wischen (0.3 s). Alle Menütexte in `src/ui/texts.js`.
 - Titel: animiertes Kobold-Lager (echter Kampf in halber Geschwindigkeit), langsamer
   Tag-Nacht-Wechsel, Logo mit Glanz. Knöpfe: Einzelspieler, Mehrspieler, Wie spielt man?,
-  Replays, Einstellungen.
+  Replays, Einstellungen, oben links «Credits». Unten rechts klein die Spielversion
+  (`CONFIG.net.gameVersion`, dieselbe wie `meta.version` im Mehrspieler).
+- Credits: Entwickler, Schrift und Bibliotheken mit Lizenz; Knöpfe «Datenschutz»
+  (`privacy.html`, DE + EN), «Impressum» (`impressum.html`), «Lizenzen» (`LICENSES/`).
 - «Wie spielt man?»: 6 Seiten (Ante-Ablauf, Gold & Energie, Truppen und Konter, Verteidigungen,
   PvP/Leben/Blutmond, 2vs2) und «Nachschlagen» mit allen Werten, automatisch aus `CONFIG`.
 - Einstellungen (im Gerät): Lautstärken, Vibration, Bildschirmwackeln, Schadenszahlen,

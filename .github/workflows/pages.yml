@@ -1,0 +1,49 @@
+# Kobold-Raid veröffentlichen: bei jedem Push auf «main» laufen alle Tests.
+# Nur wenn alle grün sind, wird die Webseite auf GitHub Pages aktualisiert.
+name: Tests und GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Tests (npm test)
+        run: npm test
+      - name: Spielwerte prüfen (check-config)
+        run: npm run check
+      - name: Kobold-Layouts prüfen (check-layouts)
+        run: npm run layouts
+      - name: Firebase-Regeln und Versionen prüfen
+        run: npm run release-check
+      - name: Webseite zusammenstellen
+        run: node tools/build-site.mjs _site
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

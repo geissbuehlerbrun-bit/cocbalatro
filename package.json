@@ -1,6 +1,6 @@
 {
   "name": "kobold-raid",
-  "version": "0.1.0",
+  "version": "0.26.0",
   "private": true,
   "description": "Kobold-Raid – Multiplayer-Strategiespiel fürs Handy",
   "type": "module",
@@ -8,6 +8,8 @@
     "check": "node tools/check-config.mjs",
     "layouts": "node tools/check-layouts.mjs",
     "bots": "node tools/bot-test.mjs --matches 1000 --lives 3 --seed 1 --strategies alle",
-    "test": "node tools/run-tests.mjs"
+    "test": "node tools/run-tests.mjs",
+    "release-check": "node tools/check-release.mjs",
+    "site": "node tools/build-site.mjs _site"
   }
 }

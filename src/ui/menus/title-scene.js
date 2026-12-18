@@ -2,7 +2,7 @@
  * Titelbildschirm (Prompt 24): im Hintergrund ein Kobold-Lager, über das
  * Truppen marschieren, mit langsamem Tag-Nacht-Wechsel (title-backdrop.js);
  * Logo «Kobold-Raid» in Pixel-Schrift mit Glanz. Knöpfe: Einzelspieler,
- * Mehrspieler, Wie spielt man?, Replays, Einstellungen und – nur im
+ * Mehrspieler, Wie spielt man?, Replays, Einstellungen, Credits und – nur im
  * Entwicklermodus – Sandbox (5× schnell aufs Logo tippen).
  * Liegt ein gespeichertes Match vor, fragt der Titel «Match fortsetzen?»;
  * läuft noch ein Online-Match, «zurück ins Spiel?»; enthält die Adresse
@@ -43,6 +43,7 @@ export class TitleScene {
     this.sandboxButton = new MenuButton(T.sandbox, () => scenes.go('sandbox'), { fill: UI.energyDark, light: UI.energy });
     // Vollbild (Android/Desktop) oder Hinweis «Zum Home-Bildschirm» (iPhone)
     this.fullButton = new MenuButton(T.fullscreen, () => this.fullscreen());
+    this.creditsButton = new MenuButton(T.credits, () => scenes.go('credits'));
     /** @type {number[]} */
     this.taps = [];
     this.logo = { x: 0, y: 0, w: 0, h: 0 };
@@ -54,7 +55,7 @@ export class TitleScene {
 
   get buttons() {
     return [this.singleButton, this.multiButton, this.howtoButton, this.replayButton, this.settingsButton, this.sandboxButton,
-      this.fullButton];
+      this.fullButton, this.creditsButton];
   }
 
   enter() {
@@ -193,8 +194,11 @@ export class TitleScene {
     this.sandboxButton.place(width / 2, y2 + t + gap, w3, t);
     this.fullButton.visible = fullscreenMode() !== 'none';
     this.fullButton.place(width - 8 - 50, 8 + t / 2, 100, t);
+    this.creditsButton.place(8 + 50, 8 + t / 2, 100, t);
     for (const b of this.buttons) b.render(ctx);
     if (dev) pixelText(ctx, T.devMode, 8, height - 8, { size: 6, color: UI.energy });
+    // Spielversion klein unten rechts (gleich wie meta.version im Mehrspieler)
+    pixelText(ctx, T.version(CONFIG.net.gameVersion), width - 6, height - 6, { size: 6, align: 'right', color: '#cdb89a' });
     if (!PRELOAD.finished && PRELOAD.total > 0) drawLoadBar(ctx, width / 2, py - 10, Math.min(220, pw), PRELOAD.progress);
     this.toasts.render(ctx, width / 2, 8);
     this.dialog.render(ctx, view);

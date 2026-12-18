@@ -63,6 +63,8 @@ export class UpdateBanner {
 export async function registerServiceWorker(banner) {
   const sw = globalThis.navigator?.serviceWorker;
   if (!sw || !/^https?:$/.test(location.protocol)) return;
+  // Store-App: Dateien liegen in der App, Updates kommen über den Store
+  if (/** @type {any} */ (globalThis).Capacitor?.isNativePlatform?.()) return;
   try {
     const reg = await sw.register('sw.js');
     const offer = () => { if (reg.waiting && sw.controller) banner.waiting = reg.waiting; };

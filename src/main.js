@@ -26,6 +26,7 @@ import { MatchOptionsScene } from './ui/menus/match-options-scene.js';
 import { MatchEndScene } from './ui/menus/match-end-scene.js';
 import { SettingsScene } from './ui/menus/settings-scene.js';
 import { HowtoScene } from './ui/menus/howto-scene.js';
+import { CreditsScene } from './ui/menus/credits-scene.js';
 import { ReplaysScene } from './ui/menus/replays-scene.js';
 import { ReplayPlayerScene } from './ui/menus/replay-player-scene.js';
 import { LobbyScene } from './ui/lobby-scene.js';
@@ -40,6 +41,7 @@ import { minTouch } from './ui/pixel-ui.js';
 import { DEVICE, frameCap } from './ui/device.js';
 import { UpdateBanner, registerServiceWorker } from './ui/pwa.js';
 import { startPreload } from './render/preload.js';
+import { setupNativeApp } from './ui/native-app.js';
 import { StressScene } from './ui/stress-scene.js';
 
 const TICK_MS = 1000 / CONFIG.battle.ticksPerSecond;
@@ -84,6 +86,7 @@ function boot() {
   scenes.add('match-end', new MatchEndScene(scenes));
   scenes.add('settings', new SettingsScene(scenes));
   scenes.add('howto', new HowtoScene(scenes));
+  scenes.add('credits', new CreditsScene(scenes));
   scenes.add('replays', new ReplaysScene(scenes));
   scenes.add('replay-player', new ReplayPlayerScene(scenes));
   scenes.add('lobby', new LobbyScene(scenes));
@@ -93,6 +96,7 @@ function boot() {
   const banner = new UpdateBanner();
   scenes.banner = banner;
   registerServiceWorker(banner);
+  setupNativeApp();
   scenes.go('title');
   // Für automatische Browser-Tests (tools/, Playwright): Szenen von aussen lesbar
   /** @type {any} */ (window).koboldRaid = { scenes, perf: PERF };

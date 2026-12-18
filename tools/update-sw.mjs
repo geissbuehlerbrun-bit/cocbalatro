@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 /** Ordner und Einzeldateien, die das Spiel im Browser lädt. */
 const DIRS = ['src', 'data', 'assets', 'icons'];
-const FILES = ['index.html', 'styles.css', 'manifest.webmanifest'];
+const FILES = ['index.html', 'styles.css', 'manifest.webmanifest', 'privacy.html', 'impressum.html', 'legal.css'];
 const SKIP = /(^|\/)\.|\.md$|LICENSE/;
 
 /** @param {string} dir relativ @returns {string[]} */

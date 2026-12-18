@@ -8,13 +8,16 @@
  * Neue Version: wird im Hintergrund geladen und wartet; das Spiel zeigt
  * «Update verfügbar – neu laden» und schickt dann {type: 'skipWaiting'}.
  */
-const VERSION = '765964f6e80d';
+const VERSION = '19f24187cf93';
 const CACHE = `kobold-raid-${VERSION}`;
 const FILES = [
   "./",
   "index.html",
   "styles.css",
   "manifest.webmanifest",
+  "privacy.html",
+  "impressum.html",
+  "legal.css",
   "src/audio/battle-sound.js",
   "src/audio/engine.js",
   "src/audio/haptics.js",
@@ -163,6 +166,7 @@ const FILES = [
   "src/ui/match-save.js",
   "src/ui/match-session.js",
   "src/ui/menus/confetti.js",
+  "src/ui/menus/credits-scene.js",
   "src/ui/menus/howto-pages.js",
   "src/ui/menus/howto-scene.js",
   "src/ui/menus/lookup-data.js",
@@ -174,6 +178,7 @@ const FILES = [
   "src/ui/menus/settings-scene.js",
   "src/ui/menus/title-backdrop.js",
   "src/ui/menus/title-scene.js",
+  "src/ui/native-app.js",
   "src/ui/net-bot.js",
   "src/ui/net-controller.js",
   "src/ui/net-overlay.js",

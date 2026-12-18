@@ -1,0 +1,31 @@
+{
+  "name": "kobold-raid-app",
+  "version": "0.26.0",
+  "private": true,
+  "description": "Kobold-Raid als App für den App Store und Google Play (Capacitor-Hülle um die Web-Version)",
+  "type": "module",
+  "scripts": {
+    "web": "node ../tools/build-site.mjs app/www",
+    "images": "node ../tools/make-app-assets.mjs && npx @capacitor/assets generate --iconBackgroundColor '#1a1410' --splashBackgroundColor '#1a1410'",
+    "add:android": "npm run web && npx cap add android && npm run images && node patch-native.mjs",
+    "add:ios": "npm run web && npx cap add ios && npm run images && node patch-native.mjs",
+    "sync": "npm run web && npx cap sync && node patch-native.mjs",
+    "android": "npm run sync && npx cap open android",
+    "ios": "npm run sync && npx cap open ios"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/ios": "^9.2.0",
+    "@capacitor/screen-orientation": "^9.0.2",
+    "@capacitor/splash-screen": "^9.0.2",
+    "@capacitor/status-bar": "^9.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^9.2.0"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

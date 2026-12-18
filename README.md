@@ -1,6 +1,6 @@
 # Kobold-Raid
 
-Multiplayer-Strategiespiel fürs Handy im Querformat (Clash of Clans + Balatro-Ablauf).
+Multiplayer-Strategiespiel fürs Handy im Querformat: Basenbau und Raids in Runden (Ante, Blutmond).
 Reines JavaScript, HTML5 Canvas, kein Build-Schritt.
 
 - Regeln und Zahlen: [docs/SPEC.md](docs/SPEC.md)

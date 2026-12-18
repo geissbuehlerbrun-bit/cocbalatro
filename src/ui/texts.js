@@ -58,6 +58,25 @@ export const TEXT = Object.freeze({
     loading: 'Grafik wird vorbereitet …',
     updateReady: 'Update verfügbar – neu laden',
     reload: 'Neu laden',
+    credits: 'Credits',
+    version: (/** @type {string} */ v) => `v${v}`,
+  },
+
+  credits: {
+    title: 'Credits',
+    privacy: 'Datenschutz',
+    imprint: 'Impressum',
+    licenses: 'Lizenzen',
+    lines: (/** @type {string} */ v) => [
+      `Kobold-Raid · Version ${v}`,
+      'Idee und Entwicklung: [NAMEN EINTRAGEN]',
+      'Grafik, Figuren, Musik und Geräusche: alles im Code erzeugt.',
+      'Schrift «Press Start 2P» von CodeMan38 – SIL Open Font License 1.1.',
+      'Mehrspieler: Firebase JavaScript SDK (Google) – Apache-Lizenz 2.0.',
+      'Store-Apps: Capacitor (Ionic) – MIT-Lizenz.',
+      'Keine Werbung, kein Tracking, keine Käufe.',
+      'Danke fürs Spielen und Testen!',
+    ],
   },
 
   options: {

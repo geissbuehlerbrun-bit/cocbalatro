@@ -18,8 +18,10 @@ Für alle, die mit Claude Code an Kobold-Raid weiterbauen. Claude liest zuerst
 
 ## Prüfen
 
-- `npm test` – alle Tests (muss «Alle 24 Testdateien bestanden.» melden)
+- `npm test` – alle Tests (muss «Alle 26 Testdateien bestanden.» melden)
 - `npm run check` – Konfiguration
+- `npm run release-check` – Firebase-Regeln ohne offenen Zugriff, Versionen gleich, Datenschutz/Impressum da
+- `npm run site` – fertige Webseite nach `_site/` (macht sonst die GitHub Action)
 - `npm run layouts` – Kobold-Layouts im Zielbereich
 - `npm run bots` – 1000 Bot-Matches, schreibt `docs/balance-report.md` (~40 s)
 - Im Browser: `python3 -m http.server` im Repo, dann `index.html` öffnen.
@@ -58,6 +60,7 @@ Für alle, die mit Claude Code an Kobold-Raid weiterbauen. Claude liest zuerst
 | Leistung: Messanzeige, Stresstest, statische Ebene, Culling, Raster, A*-Begrenzung, Pools | `src/ui/perf-meter.js`, `src/ui/stress-scene.js`, `src/render/static-layer.js`, `src/core/spatial.js`, `src/core/pools.js`, `docs/LEISTUNG.md` |
 | Handy/PWA: Wake Lock, Vollbild, 44-pt-Tippflächen, Drosselung, Service Worker, Icons, Vorladen | `src/ui/device.js`, `src/ui/pwa.js`, `sw.js`, `manifest.webmanifest`, `src/render/preload.js` |
 | Artefakt-Modus: Mehrspieler als Claude-Artefakt ohne Firebase (Echtzeit-Raum, zuerst geöffnetes Gerät = Zentrale mit der Datenbank im Speicher, verlustfreier Kanal mit Stücken und Kompression) | `src/net/room-link.js`, `src/net/room-db.js`, `tools/test-room.mjs` |
+| Veröffentlichung: GitHub Action (Tests → Pages), Version im Titel, Credits, Datenschutz/Impressum, Lizenzen, Release-Prüfung; Store-Apps mit Capacitor 9 (Querformat, ohne Statusleiste, Icons/Splash), Anleitungen und Store-Texte | `.github/workflows/pages.yml`, `tools/build-site.mjs`, `tools/check-release.mjs`, `tools/make-app-assets.mjs`, `privacy.html`, `impressum.html`, `src/ui/menus/credits-scene.js`, `src/ui/native-app.js`, `app/`, `docs/VEROEFFENTLICHUNG.md`, `docs/APP-STORES.md`, `docs/STORE-TEXTE.md`, `docs/RELEASE-CHECKLISTE.md` |
 | Debug-Szenen und Galerie | `src/ui/` |
 
 ## Offen
