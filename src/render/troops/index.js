@@ -10,6 +10,7 @@
 import { TEAM } from '../palette.js';
 import { Kit, outlineSprite } from '../buildings/kit.js';
 import { makeCanvas } from '../sprites.js';
+import { DRAW_STATS } from '../draw-stats.js';
 import { ARMOR, Rig } from './rig.js';
 import { poseOf } from './biped.js';
 import { krieger, pluenderer, schildtraeger, sprengmeister } from './infantry.js';
@@ -130,6 +131,7 @@ export class TroopSheets {
   draw(ctx, type, level, color, dir, anim, frame, x, y) {
     const art = TROOP_ART[type];
     if (!art) return;
+    DRAW_STATS.sprites += 1;
     const b = art.box;
     const L = Math.max(1, Math.min(5, level));
     const s = this.sheet(type, L, color);

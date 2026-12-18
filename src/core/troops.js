@@ -6,9 +6,10 @@
  * Zustände: spawning → moving ↔ attacking → dead → removed.
  */
 import { CONFIG } from '../config.js';
-import { FP, dist2, moveToward, toFP } from './fixed.js';
+import { FP, moveToward, toFP } from './fixed.js';
 import { cellAtFP, cellCenterFP } from './grid.js';
-import { airTarget, findPath } from './pathfinding.js';
+import { airTarget, findPath, hasCachedPath } from './pathfinding.js';
+import { spatialOf } from './spatial.js';
 import { damageBuilding, emit, getBuilding, impactPoint, splashBuildings } from './battle-state.js';
 import {
   explode, fireProjectile, hitDamage, statsOf, updateHealer, updateProjectiles,
@@ -100,8 +101,11 @@ export function stepTroops(battle) {
  * @param {Battle} battle
  */
 export function updateAllTroops(battle) {
-  const current = [...battle.troops].sort((a, b) => a.id - b.id);
-  for (const troop of current) updateTroop(troop, battle);
+  // battle.troops ist nach ID sortiert (neue IDs steigen); neue Truppen
+  // hinten anhängen und erst im nächsten Tick bewegen (feste Länge).
+  const troops = battle.troops;
+  const count = troops.length;
+  for (let i = 0; i < count; i++) updateTroop(troops[i], battle);
 }
 
 export { updateProjectiles as landTroopProjectiles };
@@ -201,19 +205,11 @@ function matchesKind(targetKind, b) {
  */
 export function chooseTarget(troop, battle) {
   const kind = CONFIG.troops[troop.type].target;
-  const candidates = battle.buildings.filter((b) => b.alive && !b.isTrap && b.revealed);
-  const nearest = (/** @type {(b: BattleBuilding) => boolean} */ accept) => {
-    let best = null;
-    let bestD = Infinity;
-    for (const b of candidates) {
-      if (!accept(b)) continue;
-      const c = cellCenterFP(battle.grid.nearestCellOfBuilding(b, troop.x, troop.y));
-      const d = dist2(troop.x, troop.y, c.x, c.y);
-      if (d < bestD) { bestD = d; best = b; }
-    }
-    return best ? best.id : null;
-  };
-  return nearest((b) => matchesKind(kind, b)) ?? nearest((b) => !b.isWall);
+  const index = spatialOf(battle);
+  const usable = (/** @type {BattleBuilding} */ b) => b.alive && !b.isTrap && b.revealed;
+  const best = index.nearestBuilding(troop.x, troop.y, (b) => usable(b) && matchesKind(kind, b))
+    ?? index.nearestBuilding(troop.x, troop.y, (b) => usable(b) && !b.isWall);
+  return best ? best.id : null;
 }
 
 /**
@@ -254,17 +250,28 @@ function moveGround(troop, battle) {
   const goalId = currentGoalId(troop);
   if (!troop.path || troop.pathVersion !== grid.gridVersion || troop.pathTargetId !== goalId) {
     const start = cellAtFP(troop.x, troop.y);
-    let result = findPath(grid, start, /** @type {number} */ (troop.targetId), range);
-    troop.wallTargetId = null;
-    if (!result.path && result.breakWall !== null) {
-      troop.wallTargetId = result.breakWall;
-      emit(battle, { t: 'breakWall', id: troop.id, wallId: result.breakWall });
-      result = findPath(grid, start, result.breakWall, range);
+    const targetId = /** @type {number} */ (troop.targetId);
+    let result = budgetedPath(battle, start, targetId, range);
+    if (result && !result.path && result.breakWall !== null) {
+      const wallPath = budgetedPath(battle, start, result.breakWall, range);
+      if (wallPath) {
+        troop.wallTargetId = result.breakWall;
+        emit(battle, { t: 'breakWall', id: troop.id, wallId: result.breakWall });
+      }
+      result = wallPath;
+    } else if (result) {
+      troop.wallTargetId = null;
     }
-    troop.path = result.path;
-    troop.pathIndex = result.path && result.path.length > 1 ? 1 : 0;
-    troop.pathVersion = grid.gridVersion;
-    troop.pathTargetId = currentGoalId(troop);
+    if (!result) {
+      // Keine A*-Suche mehr frei in diesem Tick: auf dem alten Weg weiter
+      // (Gebäude verschwinden nur, der alte Weg bleibt begehbar) oder warten.
+      if (!troop.path || troop.pathTargetId !== goalId) return;
+    } else {
+      troop.path = result.path;
+      troop.pathIndex = result.path && result.path.length > 1 ? 1 : 0;
+      troop.pathVersion = grid.gridVersion;
+      troop.pathTargetId = currentGoalId(troop);
+    }
   }
 
   const step = statsOf(troop).stepFP;
@@ -287,6 +294,28 @@ function moveGround(troop, battle) {
   if (next.x === waypoint.x && next.y === waypoint.y && troop.pathIndex < troop.path.length - 1) {
     troop.pathIndex += 1;
   }
+}
+
+/**
+ * Weg aus dem Cache oder neue A*-Suche, solange in diesem Tick noch welche
+ * frei sind (CONFIG.performance.maxPathSearchesPerTick). Truppen kommen in
+ * ID-Reihenfolge dran; wer leer ausgeht, sucht im nächsten Tick.
+ * @param {Battle} battle
+ * @param {number} start @param {number} targetId @param {number} range
+ * @returns {Readonly<import('./pathfinding.js').PathResult> | null} null = kein Budget
+ */
+function budgetedPath(battle, start, targetId, range) {
+  const grid = battle.grid;
+  if (!hasCachedPath(grid, start, targetId, range)) {
+    const b = /** @type {Battle & {pathTick?: number, pathLeft?: number}} */ (battle);
+    if (b.pathTick !== battle.tick) {
+      b.pathTick = battle.tick;
+      b.pathLeft = CONFIG.performance.maxPathSearchesPerTick;
+    }
+    if (/** @type {number} */ (b.pathLeft) <= 0) return null;
+    b.pathLeft = /** @type {number} */ (b.pathLeft) - 1;
+  }
+  return findPath(grid, start, targetId, range);
 }
 
 /**

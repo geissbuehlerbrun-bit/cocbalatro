@@ -459,7 +459,7 @@ export const CONFIG = deepFreeze({
     roomCodeLength: 4,
     rng: 'mulberry32',
     // Multiplayer-Unterbau (Prompt 19)
-    gameVersion: '0.22.0', // Spielversion, steht in rooms/{code}/meta/version (Prompt 22: andere Version = kein Beitritt)
+    gameVersion: '0.25.0', // Spielversion, steht in rooms/{code}/meta/version (Prompt 22: andere Version = kein Beitritt; 0.25: A*-Begrenzung)
     codeLetters: 'ABCDEFGHJKLMNPQRSTUVWXYZ', // ohne I und O (Verwechslung mit 1 und 0)
     roomTtlHours: 6, // danach ist ein Raum ungültig (auch in database.rules.json)
     createTries: 20, // so viele Codes werden höchstens ausprobiert
@@ -514,8 +514,17 @@ export const CONFIG = deepFreeze({
     quality: {
       hoch: { particles: 1, glow: true, fps: 0 },
       mittel: { particles: 0.6, glow: true, fps: 0 },
-      sparsam: { particles: 0.3, glow: false, fps: 30 },
+      sparsam: { particles: 0.5, glow: false, fps: 30, pixelRatio: 1 }, // Prompt 25: halbe Partikel, DPR 1
     },
+  },
+
+  // Leistung (Prompt 25): Logik-Begrenzungen und Zeichen-Drosselung
+  performance: {
+    spatialBlockCells: 5, // Rasterblock der Zielsuche in Feldern
+    maxPathSearchesPerTick: 20, // neue A*-Suchen pro Tick, Rest im nächsten Tick (nach Truppen-ID)
+    idleFps: 30, // Bauphase ohne Bewegung: so viele Bilder pro Sekunde
+    idleAfterMs: 1500, // so lange ohne Eingabe/Bewegung gilt als «ruhig»
+    occlusionCells: 3, // Gebäude so nah hinter bewegten Objekten werden neu sortiert gezeichnet
   },
 
   // Sound (Prompt 23, SPEC 14): alles per Web Audio synthetisiert, keine Dateien

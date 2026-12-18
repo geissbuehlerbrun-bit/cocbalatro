@@ -8,6 +8,8 @@ import { FP, angleBucket, coneCos1000, dist2, inCone, roundDiv } from './fixed.j
 import { buildingStats } from './village-stats.js';
 import { emit } from './battle-state.js';
 import { isTargetableBy, takeDamage } from './troops.js';
+import { spatialOf } from './spatial.js';
+import { returnProjectile, takeProjectile } from './pools.js';
 
 /** @typedef {import('./battle-state.js').Battle} Battle */
 /** @typedef {import('./battle-state.js').BattleBuilding} BattleBuilding */
@@ -86,12 +88,14 @@ export function updateDefense(b, battle) {
   }
   if (b.cooldown > 0) b.cooldown -= 1;
 
-  const current = battle.troops.find((t) => t.id === b.targetId);
+  const index = spatialOf(battle);
+  index.indexTroops();
+  const current = index.troop(b.targetId);
   if (!current || !isTargetableBy(current, b) || !inRing(b, current)) {
     b.targetId = chooseTroop(b, battle);
   }
   if (b.targetId === null || b.cooldown > 0) return;
-  const target = /** @type {Troop} */ (battle.troops.find((t) => t.id === b.targetId));
+  const target = /** @type {Troop} */ (index.troop(b.targetId));
   const stats = defenseStats(b);
   b.cooldown = stats.attackIntervalTicks;
   if (stats.coneDeg > 0) fireCone(b, battle, target);
@@ -106,16 +110,8 @@ export function updateDefense(b, battle) {
  */
 function chooseTroop(b, battle) {
   const c = centerOf(b);
-  let best = null;
-  let bestD = Infinity;
-  for (const t of battle.troops) {
-    if (!isTargetableBy(t, b) || !inRing(b, t)) continue;
-    const d = dist2(c.x, c.y, t.x, t.y);
-    if (d < bestD || (d === bestD && best !== null && t.id < best.id)) {
-      bestD = d;
-      best = t;
-    }
-  }
+  const best = spatialOf(battle).nearestTroop(c.x, c.y, defenseStats(b).rangeFP,
+    (t) => isTargetableBy(t, b) && inRing(b, t));
   return best ? best.id : null;
 }
 
@@ -155,11 +151,16 @@ function fireShot(b, battle, target) {
     takeDamage(target, stats.dmgPerHit100, battle, b.id);
     return;
   }
-  battle.defenseProjectiles.push({
-    from: b.id, type: b.type, targetId: area ? null : target.id,
-    x: target.x, y: target.y, impactTick: battle.tick + flight,
-    dmg100: stats.dmgPerHit100, splashFP: stats.splashFP,
-  });
+  const p = takeProjectile(battle);
+  p.from = b.id;
+  p.type = b.type;
+  p.targetId = area ? null : target.id;
+  p.x = target.x;
+  p.y = target.y;
+  p.impactTick = battle.tick + flight;
+  p.dmg100 = stats.dmgPerHit100;
+  p.splashFP = stats.splashFP;
+  battle.defenseProjectiles.push(p);
 }
 
 /**
@@ -188,25 +189,58 @@ function fireCone(b, battle, target) {
  * @param {Battle} battle
  */
 export function landDefenseProjectiles(battle) {
-  const due = battle.defenseProjectiles.filter((p) => p.impactTick <= battle.tick);
-  battle.defenseProjectiles = battle.defenseProjectiles.filter((p) => p.impactTick > battle.tick);
-  for (const p of due) {
-    if (p.targetId !== null) {
-      const t = battle.troops.find((x) => x.id === p.targetId);
-      if (!t || (t.state !== 'moving' && t.state !== 'attacking')) {
-        emit(battle, { t: 'fizzle', from: p.from, x: p.x, y: p.y });
-        continue;
-      }
-      emit(battle, { t: 'impact', from: p.from, x: t.x, y: t.y, r: 0 });
-      takeDamage(t, p.dmg100, battle, p.from);
+  const list = battle.defenseProjectiles;
+  if (list.length === 0) return;
+  const index = spatialOf(battle);
+  index.indexTroops();
+  // fällige Geschosse in Reihenfolge abarbeiten, die übrigen ohne neue Liste behalten
+  let keep = 0;
+  const count = list.length;
+  for (let k = 0; k < count; k++) {
+    const p = list[k];
+    if (p.impactTick > battle.tick) {
+      list[keep++] = p;
       continue;
     }
-    emit(battle, { t: 'impact', from: p.from, x: p.x, y: p.y, r: p.splashFP });
-    const r2 = p.splashFP * p.splashFP;
-    const hitsGround = CONFIG.buildings[p.type].hitsGround;
-    const hitsAir = CONFIG.buildings[p.type].hitsAir;
-    const victims = battle.troops.filter((t) => (t.state === 'moving' || t.state === 'attacking')
-      && (t.air ? hitsAir : hitsGround) && dist2(p.x, p.y, t.x, t.y) <= r2);
-    for (const t of victims) takeDamage(t, p.dmg100, battle, p.from);
+    landOne(battle, index, p);
+    returnProjectile(battle, p);
   }
+  list.length = keep;
 }
+
+/**
+ * Ein fälliges Geschoss der Verteidigung einschlagen lassen.
+ * @param {Battle} battle
+ * @param {import('./spatial.js').SpatialIndex} index
+ * @param {import('./pools.js').Projectile} p
+ */
+function landOne(battle, index, p) {
+  if (p.targetId !== null) {
+    const t = index.troop(p.targetId);
+    if (!t || (t.state !== 'moving' && t.state !== 'attacking')) {
+      emit(battle, { t: 'fizzle', from: p.from, x: p.x, y: p.y });
+      return;
+    }
+    emit(battle, { t: 'impact', from: p.from, x: t.x, y: t.y, r: 0 });
+    takeDamage(t, p.dmg100, battle, p.from);
+    return;
+  }
+  emit(battle, { t: 'impact', from: p.from, x: p.x, y: p.y, r: p.splashFP });
+  const r2 = p.splashFP * p.splashFP;
+  const hitsGround = CONFIG.buildings[p.type].hitsGround;
+  const hitsAir = CONFIG.buildings[p.type].hitsAir;
+  // Opfer zuerst bestimmen (wie früher), dann Schaden in ID-Reihenfolge
+  const troops = battle.troops;
+  const n = troops.length;
+  let hits = 0;
+  for (let i = 0; i < n; i++) {
+    const t = troops[i];
+    if ((t.state === 'moving' || t.state === 'attacking') && (t.air ? hitsAir : hitsGround)
+      && dist2(p.x, p.y, t.x, t.y) <= r2) VICTIMS[hits++] = t;
+  }
+  for (let i = 0; i < hits; i++) takeDamage(VICTIMS[i], p.dmg100, battle, p.from);
+  VICTIMS.length = 0;
+}
+
+/** @type {Troop[]} wiederverwendete Opferliste (Mörser) */
+const VICTIMS = [];

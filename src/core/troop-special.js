@@ -2,6 +2,7 @@
  * Sonderregeln einzelner Truppen (SPEC 4): Sprengmeister-Explosion,
  * Katapult-Geschosse, Heiler. Wird von troops.js aufgerufen.
  */
+import { returnProjectile, takeProjectile } from './pools.js';
 import { CONFIG } from '../config.js';
 import { dist2, moveToward, toFP } from './fixed.js';
 import { troopStats } from './army.js';
@@ -69,10 +70,16 @@ export function fireProjectile(battle, troop, target) {
   const p = impactPoint(target, troop.x, troop.y);
   const impactTick = battle.tick + CONFIG.troops[troop.type].projectileTicks;
   const stats = statsOf(troop);
-  battle.projectiles.push({
-    from: troop.id, targetId: target.id, x: p.x, y: p.y, impactTick,
-    dmg100: stats.dmgPerHit100, splashFP: stats.splashFP,
-  });
+  const shot = takeProjectile(battle);
+  shot.from = troop.id;
+  shot.type = troop.type;
+  shot.targetId = target.id;
+  shot.x = p.x;
+  shot.y = p.y;
+  shot.impactTick = impactTick;
+  shot.dmg100 = stats.dmgPerHit100;
+  shot.splashFP = stats.splashFP;
+  battle.projectiles.push(shot);
   emit(battle, { t: 'shoot', from: troop.id, to: target.id, x: p.x, y: p.y, impactTick });
 }
 
@@ -82,18 +89,27 @@ export function fireProjectile(battle, troop, target) {
  * @param {Battle} battle
  */
 export function updateProjectiles(battle) {
-  const due = battle.projectiles.filter((p) => p.impactTick <= battle.tick);
-  battle.projectiles = battle.projectiles.filter((p) => p.impactTick > battle.tick);
-  for (const p of due) {
+  const list = battle.projectiles;
+  let keep = 0;
+  const count = list.length;
+  for (let k = 0; k < count; k++) {
+    const p = list[k];
+    if (p.impactTick > battle.tick) {
+      list[keep++] = p;
+      continue;
+    }
     const target = getBuilding(battle, p.targetId);
     if (!target || !target.alive) {
       emit(battle, { t: 'fizzle', from: p.from, x: p.x, y: p.y });
-      continue;
+    } else {
+      emit(battle, { t: 'impact', from: p.from, x: p.x, y: p.y, r: p.splashFP });
+      const dmg = p.dmg100;
+      if (p.splashFP > 0) splashBuildings(battle, p.x, p.y, p.splashFP, () => dmg, p.from);
+      else damageBuilding(battle, target, dmg, p.from);
     }
-    emit(battle, { t: 'impact', from: p.from, x: p.x, y: p.y, r: p.splashFP });
-    if (p.splashFP > 0) splashBuildings(battle, p.x, p.y, p.splashFP, () => p.dmg100, p.from);
-    else damageBuilding(battle, target, p.dmg100, p.from);
+    returnProjectile(battle, p);
   }
+  list.length = keep;
 }
 
 /**

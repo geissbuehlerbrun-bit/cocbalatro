@@ -233,6 +233,10 @@ zerstört ist.
 Wegfindung Boden: A* auf dem Raster (8 Richtungen, keine Ecken schneiden).
 Kein Weg oder Weg länger als 3 × Luftlinie → die Truppe greift die erste
 Mauer auf der Luftlinie an. Neuberechnung, wenn eine Mauer fällt.
+Begrenzung (v0.25): höchstens 20 neue A*-Suchen pro Tick (Ergebnisse aus dem
+Pfad-Cache zählen nicht). Die Truppen kommen in ID-Reihenfolge dran; wer keine
+Suche mehr bekommt, läuft auf dem alten Weg weiter (gleiches Ziel) oder wartet
+und sucht im nächsten Tick.
 
 Verteidigungen: zielen auf die nächste erreichbare Truppe in Reichweite;
 Gleichstand → kleinere Truppen-ID; wechseln erst bei Tod oder Verlassen der
@@ -364,7 +368,8 @@ Energie liegen, Verteidigungen 0.9–1.15 pro Gold.
 - «Wie spielt man?»: 6 Seiten (Ante-Ablauf, Gold & Energie, Truppen und Konter, Verteidigungen,
   PvP/Leben/Blutmond, 2vs2) und «Nachschlagen» mit allen Werten, automatisch aus `CONFIG`.
 - Einstellungen (im Gerät): Lautstärken, Vibration, Bildschirmwackeln, Schadenszahlen,
-  Grafikqualität (Hoch / Mittel / Sparsam = 30 % Partikel, kein Leuchten, 30 FPS),
+  Grafikqualität (Hoch / Mittel / Sparsam = halbe Partikel, kein Leuchten, 30 FPS,
+  Bildschirm-Pixelverhältnis 1),
   Linkshänder-Modus (Truppenleiste und Knöpfe gespiegelt), Spielername,
   Tutorial-Hinweise zurücksetzen, Entwicklermodus.
 - Replays: Nach jedem Kampf werden Erstellungs-Parameter + Eingaben gespeichert (kein Zustand,

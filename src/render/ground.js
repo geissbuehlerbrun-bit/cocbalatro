@@ -269,14 +269,7 @@ export class GroundLayer {
       this.redZone = path;
       this.redMask = mask;
     }
-    if (!this.hatch) {
-      const { canvas, ctx: p } = makeCanvas(12, 12);
-      p.fillStyle = 'rgba(210, 45, 30, 0.35)';
-      p.fillRect(0, 0, 12, 12);
-      p.fillStyle = PAL.hatch;
-      for (let i = 0; i < 12; i++) p.fillRect(i, 11 - i, 2, 2);
-      this.hatch = ctx.createPattern(/** @type {any} */ (canvas), 'repeat');
-    }
+    if (!this.hatch) this.hatch = this.hatchPattern(ctx);
     if (!this.redZone || !this.hatch) return;
     ctx.save();
     ctx.globalAlpha = 0.7 + 0.25 * Math.sin(timeMs / 380);
@@ -287,6 +280,41 @@ export class GroundLayer {
       ctx.fillStyle = '#ff2a1a';
       ctx.fill(this.redZone);
     }
+    ctx.restore();
+  }
+
+  /**
+   * Schraffur-Muster der roten Zone für einen Zeichen-Kontext.
+   * @param {CanvasRenderingContext2D} ctx
+   * @returns {CanvasPattern | null}
+   */
+  hatchPattern(ctx) {
+    const { canvas, ctx: p } = makeCanvas(12, 12);
+    p.fillStyle = 'rgba(210, 45, 30, 0.35)';
+    p.fillRect(0, 0, 12, 12);
+    p.fillStyle = PAL.hatch;
+    for (let i = 0; i < 12; i++) p.fillRect(i, 11 - i, 2, 2);
+    return ctx.createPattern(/** @type {any} */ (canvas), 'repeat');
+  }
+
+  /**
+   * Nur das rote Aufblinken der Zone (Tipp in die Zone), über allem.
+   * @param {CanvasRenderingContext2D} ctx @param {boolean[]} mask @param {number} flash 0..1
+   */
+  drawRedFlash(ctx, mask, flash) {
+    if (flash <= 0) return;
+    if (mask !== this.redMask || !this.redZone) {
+      const path = new Path2D();
+      for (let cy = 0; cy < FIELD_SIZE; cy++) {
+        for (let cx = 0; cx < FIELD_SIZE; cx++) if (!mask[cellIndex(cx, cy)]) diamondPath(path, cx, cy);
+      }
+      this.redZone = path;
+      this.redMask = mask;
+    }
+    ctx.save();
+    ctx.globalAlpha = 0.55 * flash;
+    ctx.fillStyle = '#ff2a1a';
+    ctx.fill(this.redZone);
     ctx.restore();
   }
 

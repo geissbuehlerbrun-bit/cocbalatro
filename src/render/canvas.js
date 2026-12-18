@@ -28,6 +28,8 @@ export class CanvasView {
     this.view = { width: 0, height: 0, scale: 1, pixelRatio: 1 };
     /** @type {Array<(view: View) => void>} */
     this.resizeListeners = [];
+    /** Obergrenze des Pixelverhältnisses (Grafik «Sparsam» = 1, Prompt 25) */
+    this.ratioCap = () => CONFIG.view.maxPixelRatio;
 
     const onResize = () => this.resize();
     window.addEventListener('resize', onResize);
@@ -40,7 +42,7 @@ export class CanvasView {
     const rect = this.canvas.getBoundingClientRect();
     const cssWidth = Math.max(1, rect.width);
     const cssHeight = Math.max(1, rect.height);
-    const pixelRatio = Math.min(window.devicePixelRatio || 1, CONFIG.view.maxPixelRatio);
+    const pixelRatio = this.wantedRatio();
 
     this.canvas.width = Math.round(cssWidth * pixelRatio);
     this.canvas.height = Math.round(cssHeight * pixelRatio);
@@ -53,6 +55,16 @@ export class CanvasView {
       pixelRatio,
     };
     for (const listener of this.resizeListeners) listener(this.view);
+  }
+
+  /** @returns {number} gewünschtes Pixelverhältnis (Gerät, gedeckelt) */
+  wantedRatio() {
+    return Math.min(window.devicePixelRatio || 1, CONFIG.view.maxPixelRatio, this.ratioCap());
+  }
+
+  /** Neue Auflösung, falls sich Gerät oder Grafikqualität geändert haben. */
+  checkRatio() {
+    if (this.wantedRatio() !== this.view.pixelRatio) this.resize();
   }
 
   /**

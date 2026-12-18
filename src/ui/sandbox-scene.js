@@ -1,6 +1,6 @@
 /**
  * Test-Szene mit Knöpfen zu den Werkzeugen (Pfad, Kampf, Galerie, Bauphase,
- * Sound-Test). Zeigt Tick-Zähler, ein interpoliert bewegtes Quadrat
+ * Sound-Test, Stresstest). Zeigt Tick-Zähler, ein interpoliert bewegtes Quadrat
  * (prüft Logik-Ticks vs. Zeichnen) und alle aktiven Finger.
  */
 import { Button } from './button.js';
@@ -20,6 +20,7 @@ export class SandboxScene {
     this.galleryButton = new Button('Galerie', () => scenes.go('gallery'));
     this.buildButton = new Button('Bauphase testen', () => scenes.go('build'));
     this.soundButton = new Button('Sound-Test', () => scenes.go('sound-test'));
+    this.stressButton = new Button('Stresstest', () => scenes.go('stress'));
     this.ticks = 0;
     this.boxX = 0;
     this.prevBoxX = 0;
@@ -38,6 +39,7 @@ export class SandboxScene {
     this.galleryButton.pressedBy = null;
     this.buildButton.pressedBy = null;
     this.soundButton.pressedBy = null;
+    this.stressButton.pressedBy = null;
   }
 
   tick() {
@@ -51,7 +53,8 @@ export class SandboxScene {
   /** @param {import('./pointer.js').GamePointerEvent} e */
   onPointer(e) {
     if (this.backButton.handle(e) || this.pathButton.handle(e) || this.battleButton.handle(e)
-      || this.galleryButton.handle(e) || this.buildButton.handle(e) || this.soundButton.handle(e)) return;
+      || this.galleryButton.handle(e) || this.buildButton.handle(e) || this.soundButton.handle(e)
+      || this.stressButton.handle(e)) return;
     this.pointers = e.type === 'up' || e.type === 'cancel'
       ? e.pointers.filter((p) => p.id !== e.id)
       : e.pointers;
@@ -109,5 +112,7 @@ export class SandboxScene {
     this.buildButton.render(ctx);
     this.soundButton.place(width - 120, height - 128, 210, 36);
     this.soundButton.render(ctx);
+    this.stressButton.place(width - 120, height - 176, 210, 36);
+    this.stressButton.render(ctx);
   }
 }

@@ -8,6 +8,7 @@
  * dran; gezeichnet wird in «Kunst-Pixeln» (Spieleinheiten bei Zoom 1).
  */
 import { CONFIG } from '../config.js';
+import { DRAW_STATS } from './draw-stats.js';
 
 const STAGES = CONFIG.view.spriteZoomStages;
 /** Höchstens so viele Bilder im Cache; danach fliegen die ältesten raus. */
@@ -104,6 +105,7 @@ export class SpriteCache {
    */
   drawSprite(ctx, key, drawFn, w, h, x, y, zoom, ax = w / 2, ay = h) {
     const sprite = this.get(key, drawFn, w, h, zoomStage(zoom));
+    DRAW_STATS.sprites += 1;
     ctx.drawImage(sprite.canvas, x - ax, y - ay, w, h);
   }
 
@@ -131,6 +133,7 @@ export class SpriteCache {
    */
   drawArt(ctx, key, drawFn, w, h, x, y, ax, ay) {
     const sprite = this.art(key, drawFn, w, h);
+    DRAW_STATS.sprites += 1;
     ctx.drawImage(sprite.canvas, Math.round(x - ax), Math.round(y - ay), w, h);
   }
 

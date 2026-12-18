@@ -91,6 +91,8 @@ export class BattleGrid {
     this.byId = new Map();
     /** @type {Map<string, object>} Pfad-Cache, siehe pathfinding.js */
     this.pathCache = new Map();
+    /** Zähler neuer A*-Suchen (Messung, Prompt 25; ändert nichts am Ablauf) */
+    this.pathSearches = 0;
 
     const sorted = buildings.filter((b) => b.x !== null && b.y !== null).sort((a, b) => a.id - b.id);
     for (const b of sorted) {

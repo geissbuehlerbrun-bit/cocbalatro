@@ -84,8 +84,9 @@ class MinHeap {
   }
 
   /**
-   * Nimmt den kleinsten Eintrag heraus.
-   * @returns {{f: number, cell: number}}
+   * Nimmt den kleinsten Eintrag heraus (gepackter Schlüssel, ohne neues
+   * Objekt; siehe keyF / keyCell).
+   * @returns {number}
    */
   pop() {
     const keys = this.keys;
@@ -105,8 +106,36 @@ class MinHeap {
       }
       keys[i] = last;
     }
-    return { f: Math.floor(top / (H_BITS * CELL_BITS)), cell: top % CELL_BITS };
+    return top;
   }
+}
+
+/** Wiederverwendeter Arbeitsspeicher der A*-Suche (eine Suche zur Zeit). */
+const SCRATCH = {
+  g: new Int32Array(CELL_COUNT),
+  parent: new Int32Array(CELL_COUNT),
+  closed: new Uint8Array(CELL_COUNT),
+  heap: new MinHeap(),
+};
+
+/**
+ * Schlüssel des Pfad-Caches.
+ * @param {import('./grid.js').BattleGrid} grid
+ * @param {number} startCell @param {number} targetId @param {number} rangeFP
+ * @returns {string}
+ */
+function pathKey(grid, startCell, targetId, rangeFP) {
+  return `${startCell}|${targetId}|${rangeFP}|${grid.gridVersion}`;
+}
+
+/**
+ * Liegt der Weg schon im Cache (kostet dann keine neue A*-Suche)?
+ * @param {import('./grid.js').BattleGrid} grid
+ * @param {number} startCell @param {number} targetId @param {number} rangeFP
+ * @returns {boolean}
+ */
+export function hasCachedPath(grid, startCell, targetId, rangeFP) {
+  return grid.pathCache.has(pathKey(grid, startCell, targetId, rangeFP));
 }
 
 /**
@@ -120,9 +149,10 @@ class MinHeap {
  * @returns {Readonly<PathResult>}
  */
 export function findPath(grid, startCell, targetId, rangeFP) {
-  const key = `${startCell}|${targetId}|${rangeFP}|${grid.gridVersion}`;
+  const key = pathKey(grid, startCell, targetId, rangeFP);
   const cached = grid.pathCache.get(key);
   if (cached) return /** @type {Readonly<PathResult>} */ (cached);
+  grid.pathSearches += 1;
   const result = computePath(grid, startCell, targetId, rangeFP);
   if (result.path) Object.freeze(result.path);
   Object.freeze(result);
@@ -159,16 +189,20 @@ export function computePath(grid, startCell, targetId, rangeFP) {
     return octile(Math.max(0, gx), Math.max(0, gy));
   };
 
-  const g = new Int32Array(CELL_COUNT).fill(-1);
-  const parent = new Int32Array(CELL_COUNT).fill(-1);
-  const closed = new Uint8Array(CELL_COUNT);
-  const heap = new MinHeap();
+  // Arbeitsspeicher wird wiederverwendet (keine neuen Arrays pro Suche)
+  const g = SCRATCH.g.fill(-1);
+  const parent = SCRATCH.parent.fill(-1);
+  const closed = SCRATCH.closed.fill(0);
+  const heap = SCRATCH.heap;
+  heap.keys.length = 0;
   g[startCell] = 0;
   heap.push(heuristic(startCell), heuristic(startCell), startCell);
   let expanded = 0;
 
   while (heap.size > 0) {
-    const { f, cell } = heap.pop();
+    const key = heap.pop();
+    const f = Math.floor(key / (H_BITS * CELL_BITS));
+    const cell = key % CELL_BITS;
     if (closed[cell]) continue;
     if (f > maxCost) break; // kein Weg innerhalb des Umweg-Limits
     closed[cell] = 1;

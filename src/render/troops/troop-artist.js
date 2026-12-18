@@ -9,6 +9,7 @@
 import { CONFIG } from '../../config.js';
 import { FP } from '../../core/fixed.js';
 import { fieldToIso } from '../iso.js';
+import { makeCanvas } from '../sprites.js';
 import { TEAM } from '../palette.js';
 import { dirOf } from '../buildings/common.js';
 import { AIR_HEIGHT, TROOP_ART, TroopSheets } from './index.js';
@@ -58,6 +59,8 @@ export function pickAnim(ms, id, type, s) {
 export class TroopArtist {
   constructor() {
     this.sheets = new TroopSheets();
+    /** @type {Map<string, any>} vorgezeichnete Schatten und Ringe */
+    this.marks = new Map();
     /** @type {Map<number, number>} letzte Blickrichtung je Truppe */
     this.dirs = new Map();
   }
@@ -205,12 +208,21 @@ export class TroopArtist {
    * @param {CanvasRenderingContext2D} ctx @param {number} x @param {number} y @param {number} r @param {number} a
    */
   shadow(ctx, x, y, r, a) {
-    ctx.fillStyle = `rgba(20, 12, 4, ${a})`;
+    const key = `s${r}|${a}`;
+    let c = this.marks.get(key);
     const ry = Math.max(1, Math.round(r / 2));
-    for (let dy = -ry; dy <= ry; dy++) {
-      const w = Math.round(r * Math.sqrt(Math.max(0, 1 - (dy / (ry + 0.5)) ** 2)));
-      ctx.fillRect(x - w, y + dy, 2 * w, 1);
+    if (!c) {
+      // einmal als kleines Bild vorgezeichnet (Prompt 25), danach nur kopiert
+      const { canvas, ctx: g } = makeCanvas(2 * r, 2 * ry + 1);
+      g.fillStyle = `rgba(20, 12, 4, ${a})`;
+      for (let dy = -ry; dy <= ry; dy++) {
+        const w = Math.round(r * Math.sqrt(Math.max(0, 1 - (dy / (ry + 0.5)) ** 2)));
+        g.fillRect(r - w, ry + dy, 2 * w, 1);
+      }
+      c = canvas;
+      this.marks.set(key, c);
     }
+    ctx.drawImage(c, x - r, y - ry);
   }
 
   /**
@@ -220,14 +232,22 @@ export class TroopArtist {
    */
   ring(ctx, x, y, r, team, light) {
     const ry = Math.max(2, Math.round(r / 2));
-    const steps = 28;
-    for (const [c, o] of /** @type {Array<[string, number]>} */ ([['#1e140c', 1], [light ? team[0] : team[2], 0]])) {
-      ctx.fillStyle = c;
-      for (let s = 0; s < steps; s++) {
-        const a = (s / steps) * Math.PI * 2;
-        ctx.fillRect(Math.round(x + Math.cos(a) * r), Math.round(y + Math.sin(a) * ry) + o, 1, 1);
+    const key = `r${r}|${team[0]}|${light}`;
+    let c = this.marks.get(key);
+    if (!c) {
+      const { canvas, ctx: g } = makeCanvas(2 * r + 3, 2 * ry + 4);
+      const steps = 28;
+      for (const [col, o] of /** @type {Array<[string, number]>} */ ([['#1e140c', 1], [light ? team[0] : team[2], 0]])) {
+        g.fillStyle = col;
+        for (let s = 0; s < steps; s++) {
+          const a = (s / steps) * Math.PI * 2;
+          g.fillRect(Math.round(r + 1 + Math.cos(a) * r), Math.round(ry + 1 + Math.sin(a) * ry) + o, 1, 1);
+        }
       }
+      c = canvas;
+      this.marks.set(key, c);
     }
+    ctx.drawImage(c, x - r - 1, y - ry - 1);
   }
 
   /**

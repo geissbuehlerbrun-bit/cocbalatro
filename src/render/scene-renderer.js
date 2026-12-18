@@ -3,10 +3,12 @@
  * Kampf in der Iso-Ansicht. Bewegungen werden mit alpha zwischen zwei Ticks
  * interpoliert. Liest nur Zustand und Ereignisse, verändert nie die Logik.
  *
- * Ablauf pro Bild: Ansicht beschneiden → Boden (aus dem Cache) → Boden-
- * Überlagerungen (rote Zone, Bau-Raster) → Gebäude, Truppen und Geschosse
- * in EINEM nach Tiefe sortierten Durchlauf → Lebensbalken/Namen →
- * Atmosphäre (Vignette und Dunst am Bildrand).
+ * Ablauf pro Bild (Kampf, Prompt 25): Ansicht beschneiden → sichtbarer
+ * Ausschnitt der statischen Ebene (Boden, rote Zone, feste Gebäude-Teile;
+ * static-layer.js) → bewegte Dinge nach Tiefe sortiert: Truppen, bewegte
+ * Gebäude-Teile und Gebäude, hinter denen gerade eine Truppe läuft → Geschosse
+ * und Partikel → Atmosphäre. Nur, was im Bildausschnitt liegt (Culling).
+ * Bauphase: Boden (Cache) → Bau-Raster → Gebäude sortiert → Atmosphäre.
  */
 import { CONFIG } from '../config.js';
 import { BORDER } from '../core/grid.js';
@@ -14,15 +16,28 @@ import { buildingStats } from '../core/village-stats.js';
 import { Camera } from './camera.js';
 import { GroundLayer } from './ground.js';
 import { applyCamera, depthKey, fieldToIso, screenToWorld, sortByDepth, worldToScreen } from './iso.js';
-import { SpriteCache, makeCanvas } from './sprites.js';
+import { SpriteCache } from './sprites.js';
 import { BuildingArtist } from './building-renderer.js';
 import { artHeight } from './buildings/index.js';
 import { LAYER, collectTrapFx } from './battle-fx.js';
 import { TroopArtist } from './troops/troop-artist.js';
 import { FxDirector } from './fx/director.js';
 import { battleItems, scanRecent, villageItems } from './scene-items.js';
+import { DRAW_STATS } from './draw-stats.js';
+import { BACKGROUND, StaticLayer, itemRect, overlaps } from './static-layer.js';
+import { drawAtmosphere, teamStyle } from './atmosphere.js';
 
-const BACKGROUND = '#1f2a16';
+/**
+ * Bildschirm-Rechteck (Welt) einer Truppe am Feldpunkt, grosszügig.
+ * @param {number} fx @param {number} fy @param {boolean} air
+ * @returns {import('./static-layer.js').Rect}
+ */
+function moverRect(fx, fy, air) {
+  const g = fieldToIso(fx, fy);
+  const top = air ? 70 : 46;
+  return { x: g.x - 18, y: g.y - top, w: 36, h: top + 8 };
+}
+
 /** So lange bleibt die Info-Blase nach dem langen Drücken stehen (ms). */
 const INFO_MS = 3500;
 
@@ -40,6 +55,7 @@ export class SceneRenderer {
     this.artist = new BuildingArtist(this.sprites);
     this.troops = new TroopArtist();
     this.fx = new FxDirector();
+    this.staticLayer = new StaticLayer(this.ground, this.artist);
     this.dt = 0;
     /** letzte Richtung der drehbaren Aufbauten je Gebäude */
     /** @type {Map<number, number>} */
@@ -79,16 +95,19 @@ export class SceneRenderer {
    * @param {(ctx: CanvasRenderingContext2D) => void} drawWorld
    * @param {boolean} [ground] Spielfeld-Boden zeichnen (Galerie: nein)
    * @param {{x: number, y: number}} [shake] Bildschirmwackeln in Pixeln
+   * @param {boolean} [fill] Hintergrund füllen (nein, wenn die statische Ebene alles deckt)
    */
-  withWorld(ctx, drawWorld, ground = true, shake = { x: 0, y: 0 }) {
+  withWorld(ctx, drawWorld, ground = true, shake = { x: 0, y: 0 }, fill = true) {
     const cam = this.camera;
     const v = cam.viewport;
     ctx.save();
     ctx.beginPath();
     ctx.rect(v.x, v.y, v.w, v.h);
     ctx.clip();
-    ctx.fillStyle = BACKGROUND;
-    ctx.fillRect(v.x, v.y, v.w, v.h);
+    if (fill) {
+      ctx.fillStyle = BACKGROUND;
+      ctx.fillRect(v.x, v.y, v.w, v.h);
+    }
     ctx.save();
     if (shake.x || shake.y) ctx.translate(shake.x, shake.y);
     applyCamera(ctx, cam);
@@ -118,37 +137,86 @@ export class SceneRenderer {
     const { infos, views } = this.troops.collect(battle, prev, alpha, this.time, this.fx);
     this.fx.sync(battle, this.time, infos);
     this.fx.update(this.dt, now);
+    DRAW_STATS.particles = this.fx.pool.count;
+    DRAW_STATS.grid = battle.grid;
     const hpBar = this.hpBar.bind(this);
+    const recent = scanRecent(battle, 30);
+    const items = battleItems(battle, now, recent, infos, this.dirs, this.time, opts.team);
+    const mask = battle.grid.deployMask();
+    const redZone = opts.redZone !== false && !battle.ended;
+    // Statische Ebene: Boden, rote Zone, feste Gebäude-Teile (nur bei Änderungen neu)
+    this.staticLayer.update(this.camera.zoom, items, redZone ? mask : null, this.time);
+    const shake = this.fx.shakeOffset(this.time);
+    const view = this.viewRect(shake);
     this.withWorld(ctx, (c) => {
-      if (opts.redZone !== false && !battle.ended) this.ground.drawRedZone(c, battle.grid.deployMask(), this.time, opts.redFlash ?? 0);
+      this.staticLayer.draw(c, view);
+      if (redZone) this.ground.drawRedFlash(c, mask, opts.redFlash ?? 0);
       opts.extra?.(c);
       this.fx.drawGround(c, battle, now, style.colorOf);
       /** @type {import('./battle-fx.js').DrawEntry[]} */
       const list = [];
+      /** @type {Array<{depth: number, rect: import('./static-layer.js').Rect}>} bewegte Objekte */
+      const movers = [];
       for (const v of views) {
-        list.push({ depth: depthKey(v.info.x, v.info.y) + (v.info.air ? 0.5 : 0), layer: LAYER.troop,
-          draw: () => this.troops.draw(c, v, style, hpBar) });
+        const depth = depthKey(v.info.x, v.info.y) + (v.info.air ? 0.5 : 0);
+        const rect = moverRect(v.info.x, v.info.y, v.info.air);
+        if (!overlaps(rect, view)) continue; // Culling
+        movers.push({ depth, rect });
+        list.push({ depth, layer: LAYER.troop, draw: () => this.troops.draw(c, v, style, hpBar) });
       }
       for (const d of this.fx.dying) {
-        list.push({ depth: depthKey(d.info.x, d.info.y), layer: LAYER.troop,
-          draw: () => this.troops.drawDying(c, d, this.time, style) });
+        const depth = depthKey(d.info.x, d.info.y);
+        const rect = moverRect(d.info.x, d.info.y, false);
+        if (!overlaps(rect, view)) continue;
+        movers.push({ depth, rect });
+        list.push({ depth, layer: LAYER.troop, draw: () => this.troops.drawDying(c, d, this.time, style) });
       }
-      const recent = scanRecent(battle, 30);
-      const items = battleItems(battle, now, recent, infos, this.dirs, this.time, opts.team);
       /** @type {DrawBuilding[]} */
       const drawn = [];
       for (const it of items) {
         const b = battle.buildingById.get(it.id);
-        const item = /** @type {DrawBuilding} */ ({ ...it, hp: b.hp100 / 100, maxHp: b.maxHp100 / 100 });
+        const item = /** @type {DrawBuilding} */ (it);
+        item.hp = b.hp100 / 100;
+        item.maxHp = b.maxHp100 / 100;
         if (!it.ruin && it.rubbleMs === undefined) drawn.push(item);
-        list.push({ depth: depthKey(it.x, it.y, it.size), layer: LAYER.building, draw: () => this.building(c, item) });
+        const depth = depthKey(it.x, it.y, it.size);
+        const entry = this.staticLayer.entries.get(it.id);
+        if (!entry) {
+          // nicht statisch (Fallen, Trümmer, halbtransparent): ganz zeichnen
+          if (overlaps(itemRect(it), view)) {
+            list.push({ depth, layer: LAYER.building, draw: () => this.building(c, item, 'all') });
+          }
+          continue;
+        }
+        if (!overlaps(entry.rect, view)) continue; // Culling
+        // Läuft etwas dahinter durch? Dann Grundbild in Tiefen-Reihenfolge neu darüber.
+        const front = movers.some((m) => m.depth < depth && overlaps(m.rect, entry.rect));
+        const damaged = item.hp < item.maxHp && !it.ruin;
+        if (front) list.push({ depth, layer: LAYER.building, draw: () => this.building(c, item, 'front') });
+        else if (damaged || this.artist.hasOverlay(it, this.time)) {
+          list.push({ depth, layer: LAYER.building, draw: () => this.building(c, item, 'overlay') });
+        }
       }
       this.lastItems = drawn;
       collectTrapFx(battle, now, recent.traps, list, c);
       for (const entry of sortByDepth(list)) entry.draw();
       for (const f of this.fx.flings) this.troops.drawFling(c, f, this.time, style);
       this.fx.drawTop(c, now);
-    }, true, this.fx.shakeOffset(this.time));
+    }, false, shake, !this.staticLayer.covers(view));
+  }
+
+  /**
+   * Sichtbares Welt-Rechteck (für Culling und den Ausschnitt der statischen Ebene).
+   * @param {{x: number, y: number}} shake
+   * @returns {import('./static-layer.js').Rect}
+   */
+  viewRect(shake) {
+    const cam = this.camera;
+    const v = cam.viewport;
+    const w = v.w / cam.zoom;
+    const h = v.h / cam.zoom;
+    const margin = 8 + (Math.abs(shake.x) + Math.abs(shake.y)) / cam.zoom;
+    return { x: cam.x - w / 2 - margin, y: cam.y - h / 2 - margin, w: w + 2 * margin, h: h + 2 * margin };
   }
 
   /**
@@ -216,9 +284,10 @@ export class SceneRenderer {
    * Gebäude (Pixel-Art) plus Lebensbalken (nur wenn beschädigt) und Name.
    * @param {CanvasRenderingContext2D} ctx
    * @param {DrawBuilding} b
+   * @param {'all'|'overlay'|'front'} [part] siehe BuildingArtist.draw
    */
-  building(ctx, b) {
-    this.artist.draw(ctx, b, this.time);
+  building(ctx, b, part = 'all') {
+    this.artist.draw(ctx, b, this.time, part);
     if (b.ruin || b.rubbleMs !== undefined) return;
     const top = fieldToIso(b.x + b.size / 2, b.y + b.size / 2, artHeight(b.type, b.level));
     if (b.hp !== undefined && b.maxHp && b.hp < b.maxHp) {
@@ -307,51 +376,10 @@ export class SceneRenderer {
     ctx.fillRect(x, Math.round(y), Math.max(1, Math.round(w * f)), 2);
   }
 
-  /**
-   * Vignette und warmer Dunst am Bildrand (Tiefenunschärfe-Eindruck), einmal
-   * pro Ansichtsgrösse vorgezeichnet.
-   * @param {CanvasRenderingContext2D} ctx
-   */
+  /** @param {CanvasRenderingContext2D} ctx */
   drawAtmosphere(ctx) {
-    const v = this.camera.viewport;
-    const key = `${Math.round(v.w)}x${Math.round(v.h)}`;
-    if (!this.atmosphere || this.atmosphere.key !== key) {
-      const scale = 0.5; // weich genug, spart Speicher
-      const { canvas, ctx: a } = makeCanvas(v.w * scale, v.h * scale);
-      a.scale(scale, scale);
-      const g = a.createRadialGradient(v.w / 2, v.h / 2, Math.min(v.w, v.h) * 0.35, v.w / 2, v.h / 2, Math.hypot(v.w, v.h) * 0.6);
-      g.addColorStop(0, 'rgba(40, 22, 6, 0)');
-      g.addColorStop(1, 'rgba(40, 22, 6, 0.5)');
-      a.fillStyle = g;
-      a.fillRect(0, 0, v.w, v.h);
-      for (const [y0, y1] of [[0, v.h * 0.16], [v.h, v.h * 0.84]]) {
-        const haze = a.createLinearGradient(0, y0, 0, y1);
-        haze.addColorStop(0, 'rgba(255, 214, 150, 0.2)');
-        haze.addColorStop(1, 'rgba(255, 214, 150, 0)');
-        a.fillStyle = haze;
-        a.fillRect(0, Math.min(y0, y1), v.w, Math.abs(y1 - y0));
-      }
-      this.atmosphere = { key, canvas };
-    }
-    ctx.save();
-    ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(this.atmosphere.canvas, v.x, v.y, v.w, v.h);
-    ctx.restore();
+    this.atmosphere = drawAtmosphere(ctx, this.camera.viewport, this.atmosphere, this.artist.glow);
   }
 }
 
-/**
- * Farben der Angreifer: Seitenfarbe und (2vs2) heller/dunkler Ring je Spieler.
- * @param {'blau'|'rot'} color @param {number[]} [players]
- * @returns {import('./troops/troop-artist.js').TeamStyle}
- */
-export function teamStyle(color, players) {
-  return {
-    colorOf: () => color,
-    ringOf: (team) => {
-      if (!players || players.length < 2) return null;
-      const i = players.indexOf(team);
-      return i < 0 ? null : i === 0 ? 'hell' : 'dunkel';
-    },
-  };
-}
+export { teamStyle };

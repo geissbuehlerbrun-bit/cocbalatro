@@ -30,6 +30,8 @@ import { defaultStore } from './ui/match-save.js';
 import { wireAudio } from './ui/scene-audio.js';
 import { SoundTestScene } from './ui/sound-test-scene.js';
 import { qualityLevel } from './ui/settings.js';
+import { PERF } from './ui/perf-meter.js';
+import { StressScene } from './ui/stress-scene.js';
 
 const TICK_MS = 1000 / CONFIG.battle.ticksPerSecond;
 
@@ -39,6 +41,8 @@ const TICK_MS = 1000 / CONFIG.battle.ticksPerSecond;
 function boot() {
   const canvas = /** @type {HTMLCanvasElement} */ (document.getElementById('game'));
   const canvasView = new CanvasView(canvas);
+  canvasView.ratioCap = () => qualityLevel().pixelRatio ?? CONFIG.view.maxPixelRatio;
+  canvasView.resize();
   const scenes = new SceneManager();
 
   scenes.view = canvasView.view;
@@ -70,10 +74,11 @@ function boot() {
   scenes.add('replay-player', new ReplayPlayerScene(scenes));
   scenes.add('lobby', new LobbyScene(scenes));
   scenes.add('sound-test', new SoundTestScene(scenes));
+  scenes.add('stress', new StressScene(scenes));
   scenes.overlay = new TutorialOverlay(scenes, defaultStore());
   scenes.go('title');
   // Für automatische Browser-Tests (tools/, Playwright): Szenen von aussen lesbar
-  /** @type {any} */ (window).koboldRaid = { scenes };
+  /** @type {any} */ (window).koboldRaid = { scenes, perf: PERF };
 
   startLoop(canvasView, scenes);
 }
@@ -87,6 +92,7 @@ function startLoop(canvasView, scenes) {
   let lastTime = performance.now();
   let accumulator = 0;
   let lastDraw = -1e9;
+  let logicMs = 0; // Logik-Zeit seit dem letzten Bild (Messung)
 
   /** @param {number} now */
   function frame(now) {
@@ -94,18 +100,26 @@ function startLoop(canvasView, scenes) {
     lastTime = now;
     accumulator += delta;
 
+    const t0 = performance.now();
     while (accumulator >= TICK_MS) {
       scenes.tick();
       accumulator -= TICK_MS;
     }
+    logicMs += performance.now() - t0;
 
     // Grafikqualität «Sparsam»: höchstens fps Bilder pro Sekunde zeichnen (Logik läuft weiter)
     const fps = qualityLevel().fps;
     if (fps <= 0 || now - lastDraw >= 1000 / fps - 2) {
       lastDraw = now;
       const alpha = accumulator / TICK_MS;
+      const t1 = performance.now();
+      canvasView.checkRatio(); // Grafik «Sparsam»: Pixelverhältnis 1
       canvasView.beginFrame();
       scenes.render(canvasView.ctx, alpha);
+      if (PERF.syncDraw) canvasView.ctx.getImageData(0, 0, 1, 1);
+      PERF.record(now, logicMs, performance.now() - t1);
+      PERF.render(canvasView.ctx, scenes.view);
+      logicMs = 0;
     }
     requestAnimationFrame(frame);
   }

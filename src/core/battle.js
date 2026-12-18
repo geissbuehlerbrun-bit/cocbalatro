@@ -166,6 +166,7 @@ function addInput(battle, input) {
  * @param {FullBattle} battle
  */
 function processInputs(battle) {
+  if (!battle.pending.some((i) => i.execTick <= battle.tick)) return; // meist: nichts fällig, keine neue Liste
   const due = battle.pending.filter((i) => i.execTick <= battle.tick)
     .sort((a, b) => a.playerId - b.playerId || a.seq - b.seq);
   if (due.length === 0) return;
@@ -219,8 +220,15 @@ export function step(battle) {
  * @param {FullBattle} battle
  */
 function cleanup(battle) {
-  for (const t of battle.troops) if (t.state === 'dead') t.state = 'removed';
-  battle.troops = battle.troops.filter((t) => t.state !== 'removed');
+  // entfernte Truppen ohne neue Liste herausnehmen (Reihenfolge bleibt)
+  const troops = battle.troops;
+  let keep = 0;
+  for (let i = 0; i < troops.length; i++) {
+    const t = troops[i];
+    if (t.state === 'dead') t.state = 'removed';
+    if (t.state !== 'removed') troops[keep++] = t;
+  }
+  troops.length = keep;
   for (const b of battle.buildings) if (!b.alive && !b.isTrap) battle.grid.removeBuilding(b.id);
   battle.percent = computePercent(battle);
 }

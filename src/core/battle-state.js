@@ -128,7 +128,9 @@ export function getBuilding(battle, id) {
  * @param {object} event
  */
 export function emit(battle, event) {
-  battle.events.push({ tick: battle.tick, ...event });
+  // Das übergebene Objekt wird direkt gespeichert (keine Kopie pro Ereignis)
+  /** @type {any} */ (event).tick = battle.tick;
+  battle.events.push(event);
 }
 
 /**
