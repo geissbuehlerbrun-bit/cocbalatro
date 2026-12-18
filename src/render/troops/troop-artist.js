@@ -12,7 +12,7 @@ import { fieldToIso } from '../iso.js';
 import { makeCanvas } from '../sprites.js';
 import { TEAM } from '../palette.js';
 import { dirOf } from '../buildings/common.js';
-import { AIR_HEIGHT, TROOP_ART, TroopSheets } from './index.js';
+import { AIR_HEIGHT, SHARED_SHEETS, TROOP_ART } from './index.js';
 import { DIE_MS, DROP_MS, FLING_MS, GRAVE_MS } from '../fx/director.js';
 
 /** @typedef {import('../fx/director.js').TroopInfo} TroopInfo */
@@ -58,7 +58,7 @@ export function pickAnim(ms, id, type, s) {
 
 export class TroopArtist {
   constructor() {
-    this.sheets = new TroopSheets();
+    this.sheets = SHARED_SHEETS;
     /** @type {Map<string, any>} vorgezeichnete Schatten und Ringe */
     this.marks = new Map();
     /** @type {Map<number, number>} letzte Blickrichtung je Truppe */

@@ -12,7 +12,7 @@ import { DRAW_STATS } from './draw-stats.js';
 
 const STAGES = CONFIG.view.spriteZoomStages;
 /** Höchstens so viele Bilder im Cache; danach fliegen die ältesten raus. */
-const MAX_ENTRIES = 1500;
+const MAX_ENTRIES = 4000;
 
 /**
  * Feste Auflösungsstufe für einen Kamera-Zoom: die kleinste Stufe, die
@@ -141,3 +141,6 @@ export class SpriteCache {
     this.entries.clear();
   }
 }
+
+/** Gemeinsamer Sprite-Cache aller Szenen (Prompt 25: einmal zeichnen, überall nutzen). */
+export const SHARED_SPRITES = new SpriteCache();

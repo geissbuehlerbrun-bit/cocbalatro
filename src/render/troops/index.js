@@ -122,17 +122,12 @@ export class TroopSheets {
   }
 
   /**
-   * Truppe zeichnen: Fusspunkt bei (x, y) in Welt-Koordinaten (gerundet).
-   * @param {CanvasRenderingContext2D} ctx
+   * Bild im Bogen sicherstellen (zeichnet es beim ersten Mal; Vorladen beim Start).
    * @param {string} type @param {number} level @param {'blau'|'rot'} color
    * @param {number} dir 0..7 @param {keyof typeof ANIMS} anim @param {number} frame
-   * @param {number} x @param {number} y
    */
-  draw(ctx, type, level, color, dir, anim, frame, x, y) {
-    const art = TROOP_ART[type];
-    if (!art) return;
-    DRAW_STATS.sprites += 1;
-    const b = art.box;
+  prepare(type, level, color, dir, anim, frame) {
+    const b = TROOP_ART[type].box;
     const L = Math.max(1, Math.min(5, level));
     const s = this.sheet(type, L, color);
     const { row, flip, drawn } = sheetRow(dir);
@@ -151,6 +146,22 @@ export class TroopSheets {
       s.done[cell] = 1;
       this.drawnFrames += 1;
     }
+    return { s, row, col, flip };
+  }
+
+  /**
+   * Truppe zeichnen: Fusspunkt bei (x, y) in Welt-Koordinaten (gerundet).
+   * @param {CanvasRenderingContext2D} ctx
+   * @param {string} type @param {number} level @param {'blau'|'rot'} color
+   * @param {number} dir 0..7 @param {keyof typeof ANIMS} anim @param {number} frame
+   * @param {number} x @param {number} y
+   */
+  draw(ctx, type, level, color, dir, anim, frame, x, y) {
+    const art = TROOP_ART[type];
+    if (!art) return;
+    DRAW_STATS.sprites += 1;
+    const b = art.box;
+    const { s, row, col, flip } = this.prepare(type, level, color, dir, anim, frame);
     const px = Math.round(x);
     const py = Math.round(y);
     if (!flip) {
@@ -164,3 +175,6 @@ export class TroopSheets {
     ctx.restore();
   }
 }
+
+/** Gemeinsame Truppen-Bögen aller Szenen (einmal zeichnen, überall nutzen). */
+export const SHARED_SHEETS = new TroopSheets();

@@ -64,6 +64,7 @@ export const CONFIG = deepFreeze({
     designHeight: 360, // logische Höhe in Spielkoordinaten
     maxPixelRatio: 2,
     maxFrameMs: 250, // längere Pausen werden gekappt (keine Tick-Lawine)
+    hiddenMaxStepMs: 5000, // versteckter Tab: Browser wecken Timer selten, so viel wird nachgeholt
     // Isometrische Ansicht (Prompt 12): Kachel 2:1 in Spieleinheiten bei Zoom 1
     iso: { tileWidth: 32, tileHeight: 16 },
     camera: {
@@ -524,7 +525,6 @@ export const CONFIG = deepFreeze({
     maxPathSearchesPerTick: 20, // neue A*-Suchen pro Tick, Rest im nächsten Tick (nach Truppen-ID)
     idleFps: 30, // Bauphase ohne Bewegung: so viele Bilder pro Sekunde
     idleAfterMs: 1500, // so lange ohne Eingabe/Bewegung gilt als «ruhig»
-    occlusionCells: 3, // Gebäude so nah hinter bewegten Objekten werden neu sortiert gezeichnet
   },
 
   // Sound (Prompt 23, SPEC 14): alles per Web Audio synthetisiert, keine Dateien

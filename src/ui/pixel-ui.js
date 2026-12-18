@@ -157,6 +157,7 @@ export class PixelButton extends Button {
   /** @param {CanvasRenderingContext2D} ctx */
   render(ctx) {
     if (!this.visible) return;
+    Button.drawn.push(this);
     const pressed = this.pressedBy !== null;
     const o = pressed ? 2 : 0;
     pixelPanel(ctx, this.x, this.y + o, this.w, this.h, pressed ? UI.greenDark : this.fill, this.light);

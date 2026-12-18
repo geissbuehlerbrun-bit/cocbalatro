@@ -383,3 +383,18 @@ Energie liegen, Verteidigungen 0.9–1.15 pro Gold.
   Ergebnisse sind in Firebase nur einmal schreibbar). Der Host öffnet einen neuen Raum mit
   denselben Einstellungen und schreibt dessen Code als `meta.rematch` in den alten; wer
   «Revanche» drückt, folgt automatisch. Der Host startet in der Lobby.
+
+## 16 Leistung, Handy, PWA
+
+- Ziel: 60 FPS auf einem Mittelklasse-Handy (2021), mindestens 30 FPS auf älteren Handys mit
+  Grafik «Sparsam». Messung und Werte: `docs/LEISTUNG.md`; Stresstest in der Sandbox.
+- Grafik «Sparsam»: Pixelverhältnis 1, keine Leucht-Effekte, halbe Partikel, höchstens 30 FPS.
+- Bauphase ohne Eingabe und ohne Kamera-Bewegung: höchstens 30 FPS. Versteckter Tab: kein
+  Zeichnen, Logik und Netz laufen weiter.
+- Tippflächen mindestens 44 pt; Spielfläche innerhalb der Safe-Area; kein Pull-to-Refresh.
+- Im Match bleibt der Bildschirm an (Wake Lock, falls vorhanden). Vollbild-Knopf auf Android,
+  auf dem iPhone Hinweis «Zum Home-Bildschirm hinzufügen».
+- PWA: Manifest (Querformat, Vollbild, Icons 192/512), Service Worker mit versioniertem Cache
+  aller Spieldateien; Einzelspieler startet offline, Mehrspieler braucht Internet. Neue Version
+  → «Update verfügbar – neu laden».
+

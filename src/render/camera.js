@@ -272,6 +272,11 @@ export class Camera {
     this.onTap(px, py);
   }
 
+  /** @returns {boolean} Kamera bewegt sich noch (Finger, Fahrt, Trägheit) */
+  get moving() {
+    return this.fingers.size > 0 || this.flight !== null || this.vx !== 0 || this.vy !== 0;
+  }
+
   /**
    * Pro Bild: Trägheit, Zentrier-Fahrt, langes Drücken.
    * @param {number} dtMs

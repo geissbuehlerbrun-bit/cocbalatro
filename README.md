@@ -49,7 +49,12 @@ Prüft `src/config.js` (Pflichtfelder, Limits, keine negativen Zahlen) und gibt
 npm test          # alle tools/test-*.mjs
 npm run layouts   # Kobold-Layouts prüfen + Bot-Angriff (Tabelle Layout → %)
 npm run bots      # Bot-Test: 1000 Matches Round-Robin → docs/balance-report.md
+node tools/bench-stress.mjs 5   # Stresstest-Logik (ms pro Tick, A*-Suchen)
+node tools/update-sw.mjs        # nach jeder Änderung an Spieldateien: Service Worker neu schreiben
+node tools/make-icons.mjs       # App-Icons (icons/) neu erzeugen
 ```
+
+Leistung auf Handys, Messwerte und Stresstest: [docs/LEISTUNG.md](docs/LEISTUNG.md).
 
 ## Ordner
 
@@ -64,6 +69,8 @@ npm run bots      # Bot-Test: 1000 Matches Round-Robin → docs/balance-report.m
 | `src/ui/menus` | Menüs im Holz/Pergament-Stil: Titel (animiertes Kobold-Dorf, Tag/Nacht), «Wie spielt man?» mit Nachschlagen (Werte aus `CONFIG`), Einstellungen, Replays (Liste, Player mit Spulen, Teilen-Link `?replay=`), Match-Ende; alle Texte in `src/ui/texts.js` |
 | `src/net` | Mehrspieler-Unterbau: Firebase (Realtime Database), Offline-Nachbau, Räume, Fake-Spieler (`?fake=3`, je ein Worker), Netz-Match 1vs1 und 2vs2 mit Host-Autorität (`net-match.js`, `net-client.js`), Lockstep (`lockstep.js`), Team-Sperren/Chat/Pings (`team.js`); Einrichtung in `docs/FIREBASE.md`, Ablauf in `docs/NETZWERK.md` |
 | `src/audio` | Ton, alles per Web Audio synthetisiert: `engine.js` (Entsperren, Kanäle, 16 Stimmen, Stereo), `sfx.js`/`sfx-battle.js` (28 Effekte), `music.js`/`tracks.js` (Dorf, Raid, Blutmond, Titel), `battle-sound.js` (battle.events → Sound), `haptics.js`; Sandbox → «Sound-Test» |
+| `src/render/static-layer.js`, `src/core/spatial.js` | Leistung: statische Zeichen-Ebene, räumliches Raster für die Zielsuche (docs/LEISTUNG.md) |
+| `sw.js`, `manifest.webmanifest`, `icons/` | PWA: Offline-Start, Update-Hinweis, App-Icons (erzeugt von `tools/update-sw.mjs` und `tools/make-icons.mjs`) |
 | `data` | Layouts |
 | `assets/fonts` | Pixel-Schrift «Press Start 2P» (lokal eingebunden) |
 | `LICENSES` | Lizenzen fremder Dateien (SIL OFL 1.1 für die Schrift) |

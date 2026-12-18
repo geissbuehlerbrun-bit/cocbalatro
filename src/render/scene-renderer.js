@@ -16,7 +16,7 @@ import { buildingStats } from '../core/village-stats.js';
 import { Camera } from './camera.js';
 import { GroundLayer } from './ground.js';
 import { applyCamera, depthKey, fieldToIso, screenToWorld, sortByDepth, worldToScreen } from './iso.js';
-import { SpriteCache } from './sprites.js';
+import { SHARED_SPRITES } from './sprites.js';
 import { BuildingArtist } from './building-renderer.js';
 import { artHeight } from './buildings/index.js';
 import { LAYER, collectTrapFx } from './battle-fx.js';
@@ -51,7 +51,7 @@ export class SceneRenderer {
   constructor(seed = 1) {
     this.camera = new Camera();
     this.ground = new GroundLayer(seed);
-    this.sprites = new SpriteCache();
+    this.sprites = SHARED_SPRITES;
     this.artist = new BuildingArtist(this.sprites);
     this.troops = new TroopArtist();
     this.fx = new FxDirector();

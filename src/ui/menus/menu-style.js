@@ -10,6 +10,7 @@
 import { CONFIG } from '../../config.js';
 import { pixelFont, pixelText } from '../pixel-font.js';
 import { PixelButton, UI } from '../pixel-ui.js';
+import { Button } from '../button.js';
 
 export const WOOD = Object.freeze({
   dark: '#2b1a0e',
@@ -218,6 +219,7 @@ export class MenuButton extends PixelButton {
   /** @param {CanvasRenderingContext2D} ctx */
   render(ctx) {
     if (!this.visible) return;
+    Button.drawn.push(this);
     const { dy, k } = this.motion();
     const w = Math.round(this.w * k);
     const h = Math.round(this.h * (2 - k));

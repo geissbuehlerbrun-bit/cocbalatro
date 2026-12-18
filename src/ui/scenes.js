@@ -36,6 +36,9 @@ export class SceneManager {
     /** @type {{render: (ctx: CanvasRenderingContext2D, view: any) => void, pointer: (e: any) => boolean} | null}
      *  Netz-Match: Verbindungs-Banner und Netz-Test (Prompt 22) */
     this.net = null;
+    /** @type {{render: (ctx: CanvasRenderingContext2D, view: any) => void, pointer: (e: any) => boolean} | null}
+     *  Leiste ganz oben (Update verfügbar, Prompt 25) */
+    this.banner = null;
     this.wipe = new PixelWipe();
     /** @type {HTMLCanvasElement | null} zuletzt bemaltes Canvas (für das Wischen) */
     this.canvas = null;
@@ -81,6 +84,7 @@ export class SceneManager {
     this.wipe.render(ctx, this.view);
     this.overlay?.render(ctx, this.view);
     this.net?.render(ctx, this.view);
+    this.banner?.render(ctx, this.view);
   }
 
   /**
@@ -93,6 +97,7 @@ export class SceneManager {
 
   /** @param {import('./pointer.js').GamePointerEvent} event */
   pointer(event) {
+    if (this.banner?.pointer(event)) return;
     if (this.net?.pointer(event)) return;
     if (this.overlay?.pointer(event)) return;
     this.current?.onPointer?.(event);

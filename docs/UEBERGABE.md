@@ -18,18 +18,21 @@ Für alle, die mit Claude Code an Kobold-Raid weiterbauen. Claude liest zuerst
 
 ## Prüfen
 
-- `npm test` – alle Tests (muss «Alle 22 Testdateien bestanden.» melden)
+- `npm test` – alle Tests (muss «Alle 24 Testdateien bestanden.» melden)
 - `npm run check` – Konfiguration
 - `npm run layouts` – Kobold-Layouts im Zielbereich
 - `npm run bots` – 1000 Bot-Matches, schreibt `docs/balance-report.md` (~40 s)
 - Im Browser: `python3 -m http.server` im Repo, dann `index.html` öffnen.
   Titel → «Einzelspieler» (Match gegen die KI). Sandbox erscheint erst im
   Entwicklermodus: 5× aufs Logo tippen. Dort «Pfad-Test», «Kampf-Test»
-  (→ «Echter Kampf ▶»), «Galerie» (mit Knopf «Effekte»), «Bauphase testen», «Sound-Test».
+  (→ «Echter Kampf ▶»), «Galerie» (mit Knopf «Effekte»), «Bauphase testen», «Sound-Test», «Stresstest».
 - Mehrspieler allein testen: `index.html?fake=3` → «Mehrspieler» → Raum «2 gegen 2» → Starten (drei Bots, je in einem Worker, spielen mit).
 - Künstlicher Lag: Entwicklermodus (5× aufs Logo) → Einstellungen → «Netz-Lag» 0 / 150 / 400 ms.
 - Verbindungsabbruch testen (Entwicklermodus): im Match links «Netz-Test» → Funkloch 10 s, App schliessen, Bot trennen, Log kopieren.
 - Firebase-Regeln im Emulator: siehe `docs/FIREBASE.md`, «Regeln lokal prüfen».
+- Leistung: Sandbox → «Stresstest» (FPS-Anzeige oben rechts); Messwerte in `docs/LEISTUNG.md`.
+- Nach jeder Änderung an Spieldateien: `node tools/update-sw.mjs` (sonst schlägt `npm test` fehl,
+  und Spieler bekommen das Update nicht angeboten).
 
 ## Was fertig ist
 
@@ -52,6 +55,8 @@ Für alle, die mit Claude Code an Kobold-Raid weiterbauen. Claude liest zuerst
 | Netz-Match 1vs1 und 2vs2: Host-Autorität, Client, Lockstep, Team (Sperren, Cursor, Chat, Pings), Fake-Bots in Workern, Ablauf in `docs/NETZWERK.md` | `src/net/*.js`, `src/ui/net-*.js`, `src/ui/build-coop.js`, `src/ui/battle-coop.js`, `src/ui/bot-*.js` |
 | Robustheit: Abbruch, Rückkehr, Host-Wechsel, Prüfungen, Version, Aufräumen, Fehler-Log | `src/net/presence.js`, `host-*.js`, `validate.js`, `net-log.js`, `src/core/match-net.js`, `src/ui/net-watch.js`, `net-overlay.js` |
 | Ton: synthetisierte Effekte und Musik (Dorf, Raid, Blutmond, Titel), Kanäle, Stimmen-Begrenzung, Haptik, Sound-Test | `src/audio/`, `src/ui/scene-audio.js`, `src/ui/sound-test-scene.js` |
+| Leistung: Messanzeige, Stresstest, statische Ebene, Culling, Raster, A*-Begrenzung, Pools | `src/ui/perf-meter.js`, `src/ui/stress-scene.js`, `src/render/static-layer.js`, `src/core/spatial.js`, `src/core/pools.js`, `docs/LEISTUNG.md` |
+| Handy/PWA: Wake Lock, Vollbild, 44-pt-Tippflächen, Drosselung, Service Worker, Icons, Vorladen | `src/ui/device.js`, `src/ui/pwa.js`, `sw.js`, `manifest.webmanifest`, `src/render/preload.js` |
 | Debug-Szenen und Galerie | `src/ui/` |
 
 ## Offen

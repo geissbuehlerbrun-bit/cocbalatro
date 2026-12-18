@@ -22,6 +22,8 @@ import { decodeReplay, replayCodeFromUrl } from '../replay-code.js';
 import { validReplayBattle } from '../replay-store.js';
 import { BTN, MenuButton, woodPanel } from './menu-style.js';
 import { TitleBackdrop } from './title-backdrop.js';
+import { enterFullscreen, fullscreenMode } from '../device.js';
+import { PRELOAD } from '../../render/preload.js';
 
 const SP = CONFIG.singlePlayer;
 const T = TEXT.title;
@@ -39,6 +41,8 @@ export class TitleScene {
     this.replayButton = new MenuButton(T.replays, () => scenes.go('replays'));
     this.settingsButton = new MenuButton(T.settings, () => scenes.go('settings'));
     this.sandboxButton = new MenuButton(T.sandbox, () => scenes.go('sandbox'), { fill: UI.energyDark, light: UI.energy });
+    // Vollbild (Android/Desktop) oder Hinweis «Zum Home-Bildschirm» (iPhone)
+    this.fullButton = new MenuButton(T.fullscreen, () => this.fullscreen());
     /** @type {number[]} */
     this.taps = [];
     this.logo = { x: 0, y: 0, w: 0, h: 0 };
@@ -49,7 +53,8 @@ export class TitleScene {
   }
 
   get buttons() {
-    return [this.singleButton, this.multiButton, this.howtoButton, this.replayButton, this.settingsButton, this.sandboxButton];
+    return [this.singleButton, this.multiButton, this.howtoButton, this.replayButton, this.settingsButton, this.sandboxButton,
+      this.fullButton];
   }
 
   enter() {
@@ -127,6 +132,16 @@ export class TitleScene {
     this.toasts.show(on ? T.devOn : T.devOff, false);
   }
 
+  /** Vollbild-Knopf: Fullscreen API oder iPhone-Hinweis. */
+  fullscreen() {
+    if (fullscreenMode() === 'button') { enterFullscreen(); return; }
+    this.dialog.show({
+      title: T.iosTitle,
+      lines: T.iosLines,
+      buttons: [{ label: TEXT.common.close, onPress: () => this.dialog.close() }],
+    });
+  }
+
   tick() {
     this.backdrop?.tick();
   }
@@ -135,6 +150,7 @@ export class TitleScene {
   onPointer(e) {
     if (this.dialog.open) { this.dialog.handle(e); return; }
     this.sandboxButton.visible = devMode(this.store);
+    this.fullButton.visible = fullscreenMode() !== 'none';
     for (const b of this.buttons) if (b.handle(e)) return;
     const l = this.logo;
     if (e.type === 'down' && e.x >= l.x && e.x <= l.x + l.w && e.y >= l.y && e.y <= l.y + l.h) this.tapLogo();
@@ -175,11 +191,27 @@ export class TitleScene {
     const y2 = y1 + t + gap;
     [this.howtoButton, this.replayButton, this.settingsButton].forEach((b, i) => b.place(px + 12 + i * (w3 + gap) + w3 / 2, y2, w3, t));
     this.sandboxButton.place(width / 2, y2 + t + gap, w3, t);
+    this.fullButton.visible = fullscreenMode() !== 'none';
+    this.fullButton.place(width - 8 - 50, 8 + t / 2, 100, t);
     for (const b of this.buttons) b.render(ctx);
     if (dev) pixelText(ctx, T.devMode, 8, height - 8, { size: 6, color: UI.energy });
+    if (!PRELOAD.finished && PRELOAD.total > 0) drawLoadBar(ctx, width / 2, py - 10, Math.min(220, pw), PRELOAD.progress);
     this.toasts.render(ctx, width / 2, 8);
     this.dialog.render(ctx, view);
   }
+}
+
+/**
+ * Ladebalken «Grafik wird vorbereitet …» (Sprites im Hintergrund).
+ * @param {CanvasRenderingContext2D} ctx @param {number} cx @param {number} y @param {number} w @param {number} k 0..1
+ */
+function drawLoadBar(ctx, cx, y, w, k) {
+  const x = Math.round(cx - w / 2);
+  ctx.fillStyle = 'rgba(18, 12, 8, 0.8)';
+  ctx.fillRect(x - 2, y - 2, w + 4, 8);
+  ctx.fillStyle = UI.gold;
+  ctx.fillRect(x, y, Math.round(w * k), 4);
+  pixelText(ctx, T.loading, cx, y - 8, { size: 6, align: 'center', color: '#f6e7c4' });
 }
 
 /**

@@ -47,6 +47,17 @@ export const TEXT = Object.freeze({
     sharedLine: (/** @type {string} */ what) => `Ein Freund hat dir einen Kampf geschickt: ${what}`,
     sharedWatch: 'Anschauen',
     sharedBad: 'Der Replay-Link ist beschädigt oder zu alt.',
+    fullscreen: 'Vollbild',
+    iosTitle: 'Echtes Vollbild',
+    iosLines: [
+      'Auf dem iPhone gibt es Vollbild nur als App:',
+      'Unten auf «Teilen» tippen, dann',
+      '«Zum Home-Bildschirm hinzufügen».',
+      'Danach Kobold-Raid vom Home-Bildschirm starten.',
+    ],
+    loading: 'Grafik wird vorbereitet …',
+    updateReady: 'Update verfügbar – neu laden',
+    reload: 'Neu laden',
   },
 
   options: {

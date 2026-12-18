@@ -1,6 +1,9 @@
 /**
  * Einfacher Knopf für Canvas-Szenen. Löst beim Loslassen aus, wenn der
  * Finger auf dem Knopf gedrückt und losgelassen wurde (kein Hover nötig).
+ * Die Tippfläche ist immer mindestens Button.minHit Spieleinheiten gross
+ * (44 pt, von main.js bei jeder Grössenänderung gesetzt), auch wenn der Knopf
+ * kleiner gezeichnet wird (Prompt 25).
  */
 import { drawPanel, THEME } from '../render/theme.js';
 import { UI_EVENTS } from './ui-events.js';
@@ -40,6 +43,20 @@ export class Button {
    * @param {number} py
    */
   contains(px, py) {
+    if (this.containsExact(px, py)) return true;
+    const padX = Math.max(0, (Button.minHit - this.w) / 2);
+    const padY = Math.max(0, (Button.minHit - this.h) / 2);
+    if (padX === 0 && padY === 0) return false;
+    const inPad = px >= this.x - padX && px <= this.x + this.w + padX && py >= this.y - padY && py <= this.y + this.h + padY;
+    // Rand-Zugabe nie dort, wo ein anderer gezeichneter Knopf selbst liegt
+    return inPad && !Button.drawn.some((o) => o !== this && o.containsExact(px, py));
+  }
+
+  /**
+   * Nur die gezeichnete Fläche.
+   * @param {number} px @param {number} py
+   */
+  containsExact(px, py) {
     return px >= this.x && px <= this.x + this.w && py >= this.y && py <= this.y + this.h;
   }
 
@@ -64,6 +81,7 @@ export class Button {
 
   /** @param {CanvasRenderingContext2D} ctx */
   render(ctx) {
+    Button.drawn.push(this);
     const pressed = this.pressedBy !== null;
     const offset = pressed ? 2 : 0;
     drawPanel(ctx, this.x, this.y + offset, this.w, this.h, pressed ? THEME.buttonDown : THEME.button);
@@ -80,3 +98,8 @@ export class Button {
     ctx.fillText(this.label, this.x + this.w / 2, this.y + this.h / 2 + offset);
   }
 }
+
+/** Kleinste Tippfläche in Spieleinheiten (44 pt; 0 = keine Vergrösserung, z. B. in Tests). */
+Button.minHit = 0;
+/** @type {Button[]} im letzten Bild gezeichnete Knöpfe (main.js leert die Liste pro Bild) */
+Button.drawn = [];
