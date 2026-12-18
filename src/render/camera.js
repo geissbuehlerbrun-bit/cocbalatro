@@ -179,9 +179,20 @@ export class Camera {
    * @param {GamePointerEvent} e
    * @returns {boolean}
    */
+  /** Alle Finger vergessen (Szene betreten/verlassen). */
+  resetInput() {
+    this.fingers.clear();
+    this.gesture = false;
+    this.pinch = null;
+    this.press = null;
+  }
+
   handle(e) {
     const now = performance.now();
     if (e.type === 'down') {
+      // gemerkte Finger, die laut System nicht mehr liegen, sind Geister
+      if (e.pointers?.length) for (const id of [...this.fingers.keys()]) if (!e.pointers.some((p) => p.id === id)) this.fingers.delete(id);
+      if (this.fingers.size === 0) { this.gesture = false; this.pinch = null; }
       if (!this.contains(e.x, e.y) && this.fingers.size === 0) return false;
       this.fingers.set(e.id, { x: e.x, y: e.y });
       this.flight = null;

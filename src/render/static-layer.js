@@ -131,10 +131,20 @@ export class StaticLayer {
         old.item = it;
         continue;
       }
-      const entry = { item: it, key, rect: itemRect(it), depth: depthKey(it.x, it.y, it.size) };
-      if (old) dirty.push(old.rect);
-      else changedSet = true;
-      dirty.push(entry.rect);
+      const rect = itemRect(it);
+      if (old) {
+        // im selben Objekt ändern: die sortierte Liste zeigt auf dieses Objekt
+        // (ein neues Objekt liesse dort das alte Bild stehen → Ruine malte
+        // wieder das heile Gebäude)
+        dirty.push(old.rect, rect);
+        old.item = it;
+        old.key = key;
+        old.rect = rect;
+        continue;
+      }
+      const entry = { item: it, key, rect, depth: depthKey(it.x, it.y, it.size) };
+      changedSet = true;
+      dirty.push(rect);
       this.entries.set(it.id, entry);
     }
     for (const [id, e] of this.entries) {

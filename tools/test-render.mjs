@@ -9,6 +9,7 @@ import { FIELD_SIZE, BORDER } from '../src/core/grid.js';
 import { depthKey, fieldToIso, isoToField, screenToWorld, sortByDepth, worldToScreen } from '../src/render/iso.js';
 import { Camera } from '../src/render/camera.js';
 import { zoomStage } from '../src/render/sprites.js';
+import { StaticLayer } from '../src/render/static-layer.js';
 
 console.log('src/render – Tests');
 
@@ -112,6 +113,45 @@ test('Kamera: Ziehen mit einem Finger verschiebt, Tipp ohne Bewegung meldet onTa
 test('Sprite-Stufen: nur 1, 1.5 und 2', () => {
   const stages = new Set([0.6, 0.9, 1.2, 1.4, 1.7, 2, 2.5].map(zoomStage));
   assertEqual([...stages].sort().join(','), '1,1.5,2', 'Stufen');
+});
+
+test('Statische Ebene: zerstörtes Gebäude wird als Ruine gemalt, nicht wieder heil', () => {
+  /** @type {any} Zeichenfläche, die alles schluckt */
+  const ctx = new Proxy({}, { get: (_o, k) => (k === 'canvas' ? {} : () => {}), set: () => true });
+  const groundCanvas = {};
+  const ground = { ensure() {}, canvas: groundCanvas, stage: 1, w: 2000, h: 1200, ox: 1000, oy: 100, hatchPattern: () => null };
+  /** @type {any[]} */
+  const drawn = [];
+  const artist = { glow: false, draw: (/** @type {any} */ _c, /** @type {any} */ it) => drawn.push(it) };
+  const layer = new StaticLayer(/** @type {any} */ (ground), /** @type {any} */ (artist));
+  layer.canvas = /** @type {any} */ ({ width: 2000, height: 1200 });
+  layer.ctx = ctx;
+  layer.groundCanvas = /** @type {any} */ (groundCanvas);
+  const kanone = { id: 7, type: 'kanone', level: 1, x: 10, y: 10, size: 3, team: 'rot', fill: 0 };
+  layer.update(1, [kanone], null, 0);
+  drawn.length = 0;
+  layer.update(1, [{ id: 7, type: 'kanone', level: 1, x: 10, y: 10, size: 3, ruin: true }], null, 0);
+  assert(drawn.length > 0, 'neu gemalt');
+  assert(drawn.every((it) => it.ruin), 'nur die Ruine gemalt, kein heiles Gebäude');
+  // ganzer Neuaufbau (z. B. neuer Zoom) malt ebenfalls die Ruine
+  assert(layer.sorted.every((e) => e.item.ruin), 'sortierte Liste zeigt die Ruine');
+});
+
+test('Kamera: Geister-Finger (verlorenes «up») blockiert nicht mehr', () => {
+  const cam = new Camera();
+  cam.setViewport(0, 0, 600, 300);
+  const ev = (/** @type {string} */ type, /** @type {number} */ id, /** @type {number[]} */ ids) =>
+    /** @type {any} */ ({ type, id, x: 100 + id, y: 100, isPrimary: id === 1, pointers: ids.map((i) => ({ id: i, x: 100, y: 100 })) });
+  cam.handle(ev('down', 1, [1]));
+  assertEqual(cam.fingers.size, 1, 'ein Finger');
+  // «up» von Finger 1 geht verloren; neuer Finger 2 ist laut System der einzige
+  cam.handle(ev('down', 2, [2]));
+  assertEqual(cam.fingers.size, 1, 'Geist entfernt, kein Pinch');
+  cam.handle(ev('up', 2, [2]));
+  assertEqual(cam.fingers.size, 0, 'frei');
+  cam.handle(ev('down', 3, [3]));
+  cam.resetInput();
+  assertEqual(cam.fingers.size, 0, 'resetInput leert');
 });
 
 summary();

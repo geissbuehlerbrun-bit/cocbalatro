@@ -112,6 +112,7 @@ export class BuildScene {
     this.botAt = 0;
     this.lastSecond = -1;
     this.cameraReady = false;
+    this.renderer.camera.resetInput(); // keine Finger aus der letzten Ante mitnehmen
     this.dialog.close();
     this.placer.cancel();
     this.placer.undoStack = [];

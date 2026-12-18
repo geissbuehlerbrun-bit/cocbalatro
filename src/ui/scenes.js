@@ -40,6 +40,8 @@ export class SceneManager {
      *  Leiste ganz oben (Update verfügbar, Prompt 25) */
     this.banner = null;
     this.wipe = new PixelWipe();
+    /** @type {Map<number, {id: number, x: number, y: number}>} gerade gedrückte Finger */
+    this.down = new Map();
     /** @type {HTMLCanvasElement | null} zuletzt bemaltes Canvas (für das Wischen) */
     this.canvas = null;
   }
@@ -61,6 +63,10 @@ export class SceneManager {
   go(name, params = {}) {
     const next = this.registry.get(name);
     if (!next) throw new Error(`Unbekannte Szene: ${name}`);
+    // Finger, die noch liegen, für die alte Szene beenden – sonst merkt sie
+    // sie sich bis zum nächsten Betreten (Geister-Finger, nur noch Zoom)
+    for (const p of this.down.values()) this.current?.onPointer?.({ type: 'cancel', id: p.id, x: p.x, y: p.y, isPrimary: false, pointers: [] });
+    this.down.clear();
     this.current?.exit?.();
     if (this.current) this.wipe.begin(this.canvas);
     this.current = next;
@@ -97,6 +103,8 @@ export class SceneManager {
 
   /** @param {import('./pointer.js').GamePointerEvent} event */
   pointer(event) {
+    if (event.type === 'down' || (event.type === 'move' && this.down.has(event.id))) this.down.set(event.id, { id: event.id, x: event.x, y: event.y });
+    else if (event.type === 'up' || event.type === 'cancel') this.down.delete(event.id);
     if (this.banner?.pointer(event)) return;
     if (this.net?.pointer(event)) return;
     if (this.overlay?.pointer(event)) return;

@@ -108,6 +108,21 @@ test('Tippen = weiter, Zähler, Reihenfolge mehrerer Folgen', () => {
   assert(!o.running(), 'clear');
 });
 
+test('Fremder Dialog (z. B. «i» oder «Entlassen» im Armee-Panel) lässt sich bedienen und schliessen', () => {
+  const sc = fakeScenes('build');
+  const dialog = { open: false };
+  /** @type {any} */ (sc.current).dialog = dialog;
+  const o = new TutorialOverlay(/** @type {any} */ (sc), null);
+  o.play('t', [{ scene: 'build', highlight: 'karte', text: 'Bilde aus.', waitFor: 'troopTrained' }]);
+  assert(o.pointer(ev('down', 10, 10)), 'ohne Dialog: ausserhalb gesperrt');
+  dialog.open = true;
+  assert(!o.pointer(ev('down', 10, 10, 3)), 'Dialog offen: Finger geht an den Dialog');
+  assert(!o.pointer(ev('up', 10, 10, 3)), 'auch das Loslassen');
+  dialog.open = false;
+  assert(o.pointer(ev('down', 10, 10, 4)), 'Dialog zu: Spotlight wieder aktiv');
+  assert(o.active, 'Schritt läuft weiter');
+});
+
 test('Einmalige Hinweise: gemerkt pro Gerät, zurücksetzbar', () => {
   const store = memoryStore();
   const o = new TutorialOverlay(/** @type {any} */ (fakeScenes()), store);

@@ -2,6 +2,8 @@
  * Tasten-Kacheln für die Lobby (Prompt 19): Name und Raum-Code eintippen,
  * ohne dass sich die System-Tastatur öffnet. Grosse Kacheln, Tippen löst
  * beim Loslassen aus. Auf dem Desktop geht zusätzlich die echte Tastatur.
+ * Anordnung wie eine Schweizer Tastatur (QWERTZ); nicht erlaubte Buchstaben
+ * fallen weg (Raum-Code ohne I und O).
  */
 import { pixelText } from './pixel-font.js';
 import { UI, pixelPanel } from './pixel-ui.js';
@@ -9,6 +11,11 @@ import { UI, pixelPanel } from './pixel-ui.js';
 const DEL = 'DEL';
 const SPACE = 'SPACE';
 const OK = 'OK';
+
+/** Schweizer QWERTZ-Reihen (nur Buchstaben). */
+export const QWERTZ = Object.freeze(['QWERTZUIOPÜ', 'ASDFGHJKLÖÄ', 'YXCVBNM']);
+/** Breite einer Sondertaste in Buchstaben-Breiten. */
+const WIDTH = { [DEL]: 1.6, [SPACE]: 5, [OK]: 2.4 };
 
 /**
  * @typedef {object} KeypadOptions
@@ -24,7 +31,13 @@ export class TileKeypad {
   constructor(o) {
     this.o = o;
     this.value = '';
-    this.keys = [...o.letters, ...(o.words ? [SPACE] : []), DEL, ...(o.words ? [OK] : [])];
+    /** @type {string[][]} Tastenreihen */
+    this.rows = QWERTZ.map((r) => [...r].filter((k) => o.letters.includes(k))).filter((r) => r.length > 0);
+    // Buchstaben, die in keiner Reihe stehen, kommen in die letzte Reihe
+    const rest = o.letters.filter((k) => !this.rows.some((r) => r.includes(k)));
+    this.rows[this.rows.length - 1].push(...rest, DEL);
+    if (o.words) this.rows.push([SPACE, OK]);
+    this.keys = this.rows.flat();
     /** @type {{key: string, x: number, y: number, w: number, h: number}[]} */
     this.tiles = [];
     /** @type {number | null} gedrückte Kachel */
@@ -75,23 +88,19 @@ export class TileKeypad {
    * @param {number} touch kleinste Tippfläche
    */
   layout(x, y, w, h, touch) {
-    const n = this.keys.length;
-    // so viele Spalten, dass die Kacheln möglichst gross werden
-    let cols = n;
-    let best = 0;
-    for (let c = 5; c <= n; c++) {
-      const size = Math.min(w / c, h / Math.ceil(n / c));
-      if (size > best + 0.5) { best = size; cols = c; }
-    }
-    const rows = Math.ceil(n / cols);
-    const th = Math.max(Math.min(h / rows, best * 1.1), Math.min(touch, h / rows));
-    const tw = Math.min(w / cols, th * 1.5);
-    const top = y + (h - th * rows) / 2;
-    this.tiles = this.keys.map((key, i) => {
-      const r = Math.floor(i / cols);
-      const inRow = r === rows - 1 ? n - r * cols : cols;
-      const left = x + (w - inRow * tw) / 2;
-      return { key, x: left + (i - r * cols) * tw, y: top + r * th, w: tw, h: th };
+    const units = this.rows.map((r) => r.reduce((sum, k) => sum + (WIDTH[k] ?? 1), 0));
+    const maxUnits = Math.max(...units);
+    const th = Math.max(Math.min(h / this.rows.length, w / maxUnits * 1.25), Math.min(touch, h / this.rows.length));
+    const u = Math.min(w / maxUnits, th * 1.3);
+    const top = y + (h - th * this.rows.length) / 2;
+    this.tiles = [];
+    this.rows.forEach((row, r) => {
+      let left = x + (w - units[r] * u) / 2;
+      for (const key of row) {
+        const tw = (WIDTH[key] ?? 1) * u;
+        this.tiles.push({ key, x: left, y: top + r * th, w: tw, h: th });
+        left += tw;
+      }
     });
   }
 

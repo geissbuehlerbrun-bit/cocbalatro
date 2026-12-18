@@ -50,7 +50,7 @@ export function buildSteps(match, side) {
   }
   if (step >= 1 && step <= 2) {
     list.push({ scene: 'build', highlight: 'cannon', text: 'Tipp die Kanone an und mach ein Upgrade.', waitFor: 'cannonSelected' });
-    list.push({ scene: 'build', action: 'openCannonUpgrade', highlight: 'upgradeButton', arrow: 'none',
+    list.push({ scene: 'build', action: 'openCannonUpgrade', highlight: 'upgradeButton', arrow: 'none', inDialog: true,
       text: 'Gebäude kosten Gold – Upgrades gehen auch mit Energie. Dieses hier ist gratis.', waitFor: 'cannonUpgraded' });
   }
   if (step >= 1 && step <= 3) {

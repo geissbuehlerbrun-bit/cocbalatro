@@ -113,6 +113,8 @@ export class BattleScene {
     this.starSince = [-1, -1, -1];
     this.shownLoot = { gold: 0, energy: 0 };
     this.cameraReady = false;
+    this.renderer.camera.resetInput();
+    this.deploy.cancel();
     this.deploy.cancel();
     this.card.hide();
     for (const b of this.allButtons()) b.pressedBy = null;

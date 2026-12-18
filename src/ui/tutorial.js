@@ -206,6 +206,12 @@ export class TutorialOverlay {
     if (st.action) scene?.tutorialAction?.(st.action);
   }
 
+  /** Ist ein Dialog offen, der nicht Teil des aktuellen Schritts ist? @returns {boolean} */
+  foreignDialog() {
+    const scene = /** @type {any} */ (this.scenes.current);
+    return Boolean(scene?.dialog?.open) && !this.step?.inDialog;
+  }
+
   /** @param {string | undefined} name @returns {Rect[]} */
   target(name) {
     if (!name) return [];
@@ -232,6 +238,12 @@ export class TutorialOverlay {
     if (!this.active) return false;
     this.enterIfNeeded();
     const st = /** @type {TutorialStep} */ (this.step);
+    // Ein Dialog, den das Tutorial nicht verlangt hat (z. B. «i» oder «Entlassen»
+    // im Armee-Panel), bekommt die Finger – sonst liesse er sich nicht schliessen.
+    if (this.foreignDialog()) {
+      if (e.type === 'down') this.pass.add(e.id);
+      return false;
+    }
     const holes = this.holes();
     if (st.waitFor !== 'tap') {
       // Ziel nicht sichtbar → nichts sperren (sonst klemmt das Spiel)
@@ -254,6 +266,7 @@ export class TutorialOverlay {
   render(ctx, view) {
     if (!this.active) return;
     this.enterIfNeeded();
+    if (this.foreignDialog()) return; // Dialog zuerst schliessen, dann geht es weiter
     const st = /** @type {TutorialStep} */ (this.step);
     const now = performance.now();
     const fade = Math.min(1, (now - this.shownAt) / TU.fadeMs);

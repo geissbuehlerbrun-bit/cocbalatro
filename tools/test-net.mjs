@@ -199,6 +199,13 @@ test('Kachel-Tastatur: Name mit Gross-/Kleinschreibung, Code meldet sich bei 4 Z
   assertEqual(code, 'ABCD', 'vier Buchstaben → beitreten');
   pad.layout(0, 0, 400, 200, 44);
   assert(pad.tiles.every((t) => t.x >= 0 && t.x + t.w <= 400.01 && t.y >= 0 && t.y + t.h <= 200.01), 'Kacheln im Rechteck');
+  // Schweizer QWERTZ-Anordnung
+  assertEqual(name.rows[0].join(''), 'QWERTZUIOPÜ', 'erste Reihe QWERTZ');
+  assertEqual(name.rows[2].join(','), 'Y,X,C,V,B,N,M,DEL', 'dritte Reihe mit Löschtaste');
+  assertEqual(name.rows[3].join(','), 'SPACE,OK', 'Leertaste und OK unten');
+  assert(!pad.keys.includes('I') && !pad.keys.includes('O'), 'Code ohne I und O');
+  name.layout(0, 0, 600, 220, 44);
+  assert(name.tiles.every((t) => t.x >= 0 && t.x + t.w <= 600.01 && t.y >= 0 && t.y + t.h <= 220.01), 'Name: Kacheln im Rechteck');
 });
 
 test('Lobby: Sitzplan nach Team und Platz', () => {
