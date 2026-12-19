@@ -1,6 +1,7 @@
 # Übergabe: So geht es weiter
 
-Stand: 2026-12-14 · Prompts 1–18 erledigt · Arbeitszweig `claude/magical-brown-1twinr`
+Stand: 2026-12-18 · Version 0.27.0 (Prompt 25 Leistung/PWA, danach Artefakt-Modus, Balancing,
+Veröffentlichung, Bugfixes, HD-Grafik) · Hauptzweig `main`; neue Arbeit auf eigenem Zweig
 
 ## Für wen
 
@@ -11,7 +12,7 @@ Für alle, die mit Claude Code an Kobold-Raid weiterbauen. Claude liest zuerst
 
 1. Zugriff auf das GitHub-Repo `cocbalatro` haben (als Mitarbeiter eingeladen).
 2. Auf claude.ai/code eine neue Sitzung mit diesem Repo starten.
-3. Erster Satz im Prompt: «Arbeite auf dem Zweig `claude/magical-brown-1twinr`,
+3. Erster Satz im Prompt: «Arbeite auf einem eigenen Zweig ab `main`,
    lies CLAUDE.md, docs/SPEC.md und docs/UEBERGABE.md.»
 4. Pro Prompt ein klarer Schritt; Claude soll am Ende testen, committen,
    pushen und 3–6 Testpunkte nennen.
