@@ -8,7 +8,7 @@
  * Neue Version: wird im Hintergrund geladen und wartet; das Spiel zeigt
  * «Update verfügbar – neu laden» und schickt dann {type: 'skipWaiting'}.
  */
-const VERSION = '8fddb8f1f2ce';
+const VERSION = '82a786c1066d';
 const CACHE = `kobold-raid-${VERSION}`;
 const FILES = [
   "./",
