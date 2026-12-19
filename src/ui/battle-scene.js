@@ -1,0 +1,390 @@
+/**
+ * Kampf-Szene für echte Spiele (SPEC 9, 10). Die Debug-Szene «Kampf-Test»
+ * bleibt für Tests bestehen.
+ *
+ * Ablauf: Countdown «3, 2, 1, Los!» (zählt nicht zur Kampfzeit, Kamera zeigt
+ * das ganze Dorf) → Kampf → Ergebnis-Karte → «Weiter» oder Replay.
+ * Absetzen geht nur über inputSink.deploy({type, cellX, cellY}); im
+ * Einzelspieler ist das ein LocalInputSink (Ausführung bei tick + 5).
+ * Replay: gleiche Szene ohne Truppenleiste, ×1/×2/×4 und Pause; spielt die
+ * gespeicherten Eingaben ab und prüft die Prüfsumme mit replayBattle.
+ */
+import { CONFIG } from '../config.js';
+import { createBattle, canDeployAt, loadInputs, replayBattle, step } from '../core/battle.js';
+import { computeLoot } from '../core/battle-result.js';
+import { SceneRenderer } from '../render/scene-renderer.js';
+import { THEME } from '../render/theme.js';
+import { SETTINGS, handX } from './settings.js';
+import { LocalInputSink } from './input-sink.js';
+import { BattleHud } from './battle-hud.js';
+import { DeployController } from './battle-deploy.js';
+import { ResultCard } from './battle-result-card.js';
+import { PixelButton, UI, minTouch } from './pixel-ui.js';
+import { loadPixelFont, pixelText } from './pixel-font.js';
+import { battleTarget } from './battle-tutorial.js';
+import { drawConfirm, drawCountdown, drawSpectator, drawWaiting, resultInfoOf } from './battle-overlays.js';
+import { PingMenu } from './battle-coop.js';
+import { BattleAudio } from './scene-audio.js';
+import { BattleJuice } from './battle-juice.js';
+import { UI_EVENTS } from './ui-events.js';
+
+const UIC = CONFIG.battleUi;
+const TPS = CONFIG.battle.ticksPerSecond;
+
+/**
+ * @typedef {object} RecordedBattle
+ * @property {import('../core/battle.js').BattleParams} params
+ * @property {import('../core/battle.js').BattleInput[]} inputs
+ * @property {import('../core/battle-result.js').BattleResult} result
+ */
+
+/**
+ * @typedef {object} BattleSceneParams
+ * @property {import('../core/battle.js').BattleParams} params
+ * @property {string} title              Gegner- bzw. Kobold-Dorf-Name
+ * @property {number} ante
+ * @property {number} [playerId]
+ * @property {'blau' | 'rot'} [color]    eigene Spielerfarbe
+ * @property {{lives: [number, number], opponent: RecordedBattle, ready?: () => boolean, official?: any}} [pvp]
+ *   ready/official: Netz-Match – warten auf den Host, dann seine Auswertung zeigen
+ * @property {(rec: RecordedBattle) => void} [onEnd]  sobald der Kampf vorbei ist (Netz: Ergebnis melden)
+ * @property {(battle: any, playerId: number) => import('./input-sink.js').InputSink} [makeSink]
+ * @property {(summary: {result: any, info: any}) => void} [onDone]  nach «Weiter»
+ * @property {{players: number[], pings: import('../net/team.js').PingLink, uid: string}} [coop]
+ *   2vs2: Spieler-IDs des Teams (Farbringe), Pings
+ */
+
+export class BattleScene {
+  /** @param {import('./scenes.js').SceneManager} scenes */
+  constructor(scenes) {
+    this.scenes = scenes;
+    this.renderer = new SceneRenderer(7);
+    this.renderer.fx.options = SETTINGS;
+    this.audio = new BattleAudio();
+    this.renderer.camera.onTap = () => {};
+    this.renderer.camera.onLongPress = (px, py) => {
+      if (!this.pingMenu?.openAt(px, py, this.renderer.camera)) this.renderer.showInfoAt(px, py);
+    };
+    this.hud = new BattleHud();
+    this.deploy = new DeployController({
+      camera: this.renderer.camera,
+      selectedType: () => (this.canAct() && this.available(this.selected) > 0 ? this.selected : null),
+      canDeploy: (cx, cy) => canDeployAt(this.battle, cx, cy),
+      onHoldBlocked: (px, py) => Boolean(this.pingMenu?.openAt(px, py, this.renderer.camera)),
+      send: (cmd) => {
+        const ok = this.sink.deploy(cmd).ok;
+        if (ok) this.scenes.emit?.('troopDeployed');
+        return ok;
+      },
+    });
+    this.surrenderButton = new PixelButton('Aufgeben', () => { this.confirming = true; },
+      { fill: UI.redDark, light: '#e88' });
+    this.confirmYes = new PixelButton('Ja, aufgeben', () => { this.confirming = false; this.sink.surrender(); },
+      { fill: UI.redDark, light: '#e88' });
+    this.confirmNo = new PixelButton('Weiterkämpfen', () => { this.confirming = false; });
+    this.speedButtons = UIC.replaySpeeds.map((s) => new PixelButton(`×${s}`, () => { this.speed = s; this.paused = false; }));
+    this.pauseButton = new PixelButton('Pause', () => { this.paused = !this.paused; });
+    this.backButton = new PixelButton('Zurück', () => this.showResult());
+    this.card = new ResultCard({
+      onNext: () => this.finish(),
+      onReplay: () => this.startReplay(this.recorded()),
+      onOppReplay: () => { if (this.setup.pvp) this.startReplay(this.setup.pvp.opponent, true); },
+    });
+    /** @type {number | null} Finger, der gerade eine Truppenkarte hält */
+    this.cardPointer = null;
+    loadPixelFont();
+  }
+
+  /** @param {BattleSceneParams} setup */
+  enter(setup) {
+    this.setup = setup;
+    this.playerId = setup.playerId ?? 1;
+    this.battle = createBattle(setup.params);
+    this.sink = (setup.makeSink ?? ((b, id) => new LocalInputSink(b, id)))(this.battle, this.playerId);
+    this.pingMenu = setup.coop ? new PingMenu(setup.coop.pings) : null;
+    this.types = Object.keys(this.battle.reserve);
+    this.selected = this.types[0] ?? '';
+    /** @type {'countdown' | 'fight' | 'ended' | 'result' | 'replay'} */
+    this.phase = 'countdown';
+    this.phaseStart = performance.now();
+    this.prev = new Map();
+    this.confirming = false;
+    this.replayOf = null;
+    this.speed = 1;
+    this.paused = false;
+    this.starSince = [-1, -1, -1];
+    this.juice = new BattleJuice();
+    this.shownLoot = { gold: 0, energy: 0 };
+    this.cameraReady = false;
+    this.renderer.camera.resetInput();
+    this.deploy.cancel();
+    this.deploy.cancel();
+    this.card.hide();
+    for (const b of this.allButtons()) b.pressedBy = null;
+    this.audio.enter(setup);
+  }
+
+  exit() {
+    this.deploy.cancel();
+  }
+
+  allButtons() {
+    return [this.surrenderButton, this.confirmYes, this.confirmNo, ...this.speedButtons, this.pauseButton, this.backButton];
+  }
+
+  /** Darf der Spieler gerade absetzen? */
+  canAct() {
+    return this.phase === 'fight' && !this.battle.ended;
+  }
+
+  /**
+   * Vorrat minus schon gesendete, noch nicht ausgeführte Befehle.
+   * @param {string} type
+   */
+  available(type) {
+    const queued = this.battle.pending.filter((i) => i.kind === 'deploy' && i.type === type).length;
+    return Math.max(0, (this.battle.reserve[type] ?? 0) - queued);
+  }
+
+  /** @returns {RecordedBattle} der eigene Kampf */
+  recorded() {
+    return { params: this.setup.params, inputs: this.battle.inputs, result: this.battle.result };
+  }
+
+  tick() {
+    const now = performance.now();
+    if (this.phase === 'countdown' && now - this.phaseStart >= UIC.countdownSeconds * 1000) {
+      this.phase = 'fight';
+      this.phaseStart = now;
+    }
+    if (this.phase === 'fight') {
+      // Netz: Lockstep-Tor; wartet es, bleiben die Truppen stehen (kein Zurückspringen)
+      if (this.sink.tryStep && !this.sink.tryStep(() => this.stepOnce())) this.prev = new Map(this.battle.troops.map((t) => [t.id, { x: t.x, y: t.y }]));
+      else if (!this.sink.tryStep) this.stepOnce();
+      if (this.battle.ended) {
+        this.phase = 'ended';
+        this.phaseStart = now;
+        this.setup.onEnd?.(this.recorded());
+      }
+    } else if (this.phase === 'ended' && now - this.phaseStart > 900 && !this.waiting(now)) {
+      this.showResult();
+    } else if (this.phase === 'replay' && !this.paused && !this.battle.ended) {
+      for (let i = 0; i < this.speed && !this.battle.ended; i++) this.stepOnce();
+    }
+    if (!this.deploy.fingerOnField && this.available(this.selected) === 0) {
+      const next = this.types.find((t) => this.available(t) > 0);
+      if (next) this.selected = next;
+    }
+  }
+
+  /**
+   * Netz-PvP: Ergebnis-Karte erst, wenn der Host beide Ergebnisse ausgewertet hat.
+   * @param {number} now
+   */
+  waiting(now) {
+    const ready = this.setup.pvp?.ready;
+    return this.phase === 'ended' && now - this.phaseStart > 900 && Boolean(ready) && !ready?.();
+  }
+
+  stepOnce() {
+    this.prev = new Map(this.battle.troops.map((t) => [t.id, { x: t.x, y: t.y }]));
+    step(this.battle);
+  }
+
+  /** Ergebnis-Karte zum eigenen Kampf zeigen (auch nach einem Replay). */
+  showResult() {
+    if (this.replayOf) {
+      this.battle = this.ownBattle;
+      this.replayOf = null;
+    }
+    this.phase = 'result';
+    this.card.show(this.resultInfo(), performance.now());
+  }
+
+  /** @returns {import('./battle-result-card.js').ResultInfo} */
+  resultInfo() {
+    return resultInfoOf(this);
+  }
+
+  /**
+   * Replay eines aufgezeichneten Kampfs in dieser Szene.
+   * @param {RecordedBattle} rec
+   * @param {boolean} [opponent] Angriff des Gegners auf das eigene Dorf
+   */
+  startReplay(rec, opponent = false) {
+    if (!this.replayOf) this.ownBattle = this.battle;
+    this.replayOf = { rec, opponent, check: replayBattle(rec.params, rec.inputs).checksum };
+    this.battle = createBattle(rec.params);
+    loadInputs(this.battle, rec.inputs);
+    this.prev = new Map();
+    this.phase = 'replay';
+    this.speed = 1;
+    this.paused = false;
+    this.starSince = [-1, -1, -1];
+    this.shownLoot = { gold: 0, energy: 0 };
+    this.card.hide();
+    this.renderer.camera.reset();
+  }
+
+  /** «Weiter»: zurück zum Aufrufer. */
+  finish() {
+    const summary = { result: this.battle.result, info: this.card.info, inputs: this.battle.inputs };
+    this.card.hide();
+    if (this.setup.onDone) this.setup.onDone(summary);
+    else this.scenes.go('sandbox');
+  }
+
+  /** @param {{x: number, y: number, deltaY: number}} e */
+  onWheel(e) {
+    this.renderer.camera.onWheel(e);
+  }
+
+  /** Spotlight-Ziel fürs Tutorial. @param {string} name */
+  tutorialTarget(name) {
+    return battleTarget(this, name);
+  }
+
+  /** @param {import('./pointer.js').GamePointerEvent} e */
+  onPointer(e) {
+    const now = performance.now();
+    if (this.card.handle(e)) return;
+    if (this.phase !== 'replay' && this.pingMenu?.handle(e)) return;
+    if (this.confirming) {
+      if (!this.confirmYes.handle(e)) this.confirmNo.handle(e);
+      return;
+    }
+    if (this.phase === 'replay') {
+      for (const b of [...this.speedButtons, this.pauseButton, this.backButton]) if (b.handle(e)) return;
+    } else if (this.canAct() && this.surrenderButton.handle(e)) {
+      return;
+    }
+    if (this.cardPointer === e.id) {
+      if (e.type === 'up' || e.type === 'cancel') this.cardPointer = null;
+      return;
+    }
+    const { width } = this.scenes.view;
+    if (e.type === 'down' && this.phase !== 'replay') {
+      const type = this.hud.cardAt(e.x, e.y);
+      if (type) {
+        if (this.available(type) > 0) { this.selected = type; this.scenes.emit?.('troopSelected'); }
+        this.cardPointer = e.id;
+        return;
+      }
+    }
+    if (e.type === 'down' && this.renderer.camera.fingers.size === 0 && !this.deploy.fingerOnField
+      && this.hud.covers(e.x, e.y, width, this.phase !== 'replay')) return;
+    if (this.canAct()) this.deploy.handle(e, now);
+    else this.renderer.camera.handle(e);
+  }
+
+  /**
+   * @param {CanvasRenderingContext2D} ctx
+   * @param {number} alpha
+   */
+  render(ctx, alpha) {
+    const view = this.scenes.view;
+    const now = performance.now();
+    ctx.fillStyle = THEME.background;
+    ctx.fillRect(0, 0, view.width, view.height);
+    const cam = this.renderer.camera;
+    cam.setViewport(0, 0, view.width, view.height);
+    if (!this.cameraReady) { cam.reset(); this.cameraReady = true; this.fitZoom = cam.zoom; }
+    this.zoomAfterCountdown(now);
+    this.renderer.frame();
+    this.deploy.update(now);
+    const replay = this.phase === 'replay';
+    const opp = replay && this.replayOf?.opponent;
+    const showZone = this.canAct() && (this.deploy.fingerOnField || this.deploy.flash(now) > 0);
+    this.audio.update(this, now);
+    this.renderer.renderBattle(ctx, this.battle, this.prev, this.phase === 'fight' || replay ? alpha : 1, {
+      redZone: showZone, redFlash: this.deploy.flash(now),
+      attacker: opp ? (this.setup.color === 'rot' ? 'blau' : 'rot') : (this.setup.color ?? 'blau'), players: opp ? undefined : this.setup.coop?.players,
+    });
+    this.juice.update(this.battle, cam, now, (this.battle.koboldLoot?.energy ?? 0) > 0);
+    this.juice.drawWaves(ctx, cam, now);
+    this.hud.layout(view, replay ? [] : this.types);
+    this.hud.drawTop(ctx, view, this.hudState(now, replay, opp));
+    this.juice.target = this.hud.coinTarget;
+    if (!replay) {
+      const cards = this.types.map((type) => ({ type, count: this.available(type), level: this.battle.research[type] ?? 1 }));
+      this.hud.drawTroopBar(ctx, cards, this.selected,
+        (c, type, level, x, y, s) => this.renderer.troops.icon(c, type, level, this.setup.color ?? 'blau', x, y, s));
+    }
+    this.juice.drawCoins(ctx, now);
+    this.drawButtons(ctx, view, replay);
+    if (this.phase === 'countdown' || (this.phase === 'fight' && now - this.phaseStart < UIC.goMs)) drawCountdown(this, ctx, view, now);
+    if (this.waiting(now)) drawWaiting(ctx, view, now);
+    if (!replay) this.pingMenu?.render(ctx, view, cam, this.setup.coop?.uid ?? '', now);
+    if (this.phase === 'fight' && this.sink.waiting) drawWaiting(ctx, view, now, 'Warte auf Partner');
+    if (!replay && this.sink.spectating) drawSpectator(ctx, view);
+    if (this.confirming) drawConfirm(this, ctx, view);
+    this.card.render(ctx, view, now);
+  }
+
+  /** Nach «Los!» fährt der Zoom vom ganzen Dorf etwas näher (falls niemand zoomt). */
+  zoomAfterCountdown(now) {
+    const cam = this.renderer.camera;
+    if (this.phase !== 'fight' || cam.fingers.size > 0 || !this.fitZoom) return;
+    const k = Math.min(1, (now - this.phaseStart) / UIC.overviewMs);
+    if (k >= 1) { this.fitZoom = 0; return; }
+    const v = cam.viewport;
+    const target = this.fitZoom * (1 + (UIC.overviewZoomPct / 100 - 1) * (1 - (1 - k) ** 3));
+    cam.zoomAt(target, v.x + v.w / 2, v.y + v.h / 2);
+  }
+
+  /** @returns {import('./battle-hud.js').HudState} */
+  hudState(now, replay, opp) {
+    const b = this.battle;
+    const hall = b.buildings.some((x) => CONFIG.buildings[x.type].townHall && !x.alive);
+    const { percentStar, fullPercent } = CONFIG.battle.stars;
+    const stars = [b.percent >= percentStar, hall, b.percent >= fullPercent];
+    stars.sort((x, y) => Number(y) - Number(x));
+    stars.forEach((on, i) => {
+      if (on && this.starSince[i] < 0) { this.starSince[i] = now; UI_EVENTS.starBurst(); }
+      if (!on) this.starSince[i] = -1;
+    });
+    const ticksLeft = this.phase === 'countdown' ? b.durationTicks : b.durationTicks - b.tick;
+    let loot = null;
+    if (b.koboldLoot) {
+      const target = b.result ? b.result.loot : computeLoot(b, b.koboldLoot);
+      const k = Math.min(1, (this.renderer.dt / 1000) * UIC.lootCountPerSecond);
+      for (const r of /** @type {const} */ (['gold', 'energy'])) {
+        this.shownLoot[r] += (target[r] - this.shownLoot[r]) * k;
+        if (Math.abs(target[r] - this.shownLoot[r]) < 1) this.shownLoot[r] = target[r];
+      }
+      loot = { gold: Math.round(this.shownLoot.gold), energy: Math.round(this.shownLoot.energy) };
+    }
+    return {
+      title: opp ? 'Gegner greift an' : this.setup.title, ante: this.setup.ante,
+      lives: this.setup.pvp ? this.setup.pvp.lives : null,
+      secondsLeft: Math.ceil(Math.max(0, ticksLeft) / TPS), percent: b.percent, stars, starSince: this.starSince,
+      loot, timeMs: now, replay,
+      percentPop: BattleJuice.pop(this.juice.percentPulse, now, 0.45), lootPop: BattleJuice.pop(this.juice.lootPulse, now, 0.18),
+    };
+  }
+
+  /** @param {CanvasRenderingContext2D} ctx @param {{width: number, height: number, scale: number}} view @param {boolean} replay */
+  drawButtons(ctx, view, replay) {
+    const t = minTouch(view);
+    if (!replay) {
+      this.surrenderButton.visible = this.canAct();
+      this.surrenderButton.place(handX(view.width - 8 - Math.max(t, 96) / 2, view.width), 6 + t / 2, Math.max(t, 96), t);
+      this.surrenderButton.render(ctx);
+      return;
+    }
+    const list = [...this.speedButtons, this.pauseButton, this.backButton];
+    const w = Math.max(t, 56);
+    const x0 = view.width / 2 - ((list.length - 1) * (w + 6)) / 2;
+    this.pauseButton.label = this.paused ? 'Weiter' : 'Pause';
+    list.forEach((b, i) => {
+      b.fill = b === this.speedButtons[UIC.replaySpeeds.indexOf(this.speed)] && !this.paused ? '#c08a1e' : UI.green;
+      b.place(x0 + i * (w + 6), view.height - 8 - t / 2, w, t);
+      b.render(ctx);
+    });
+    if (this.battle.ended && this.replayOf) {
+      const same = this.battle.result.checksum === this.replayOf.check;
+      pixelText(ctx, same ? 'Replay fertig · Prüfsumme gleich ✓' : 'Prüfsumme verschieden ✗',
+        view.width / 2, view.height - t - 22, { size: 8, align: 'center', color: same ? UI.green : UI.red });
+    }
+  }
+}

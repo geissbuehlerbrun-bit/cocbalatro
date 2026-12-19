@@ -1,0 +1,25 @@
+{
+  "appId": "ch.koboldraid.game",
+  "appName": "Kobold-Raid",
+  "webDir": "www",
+  "backgroundColor": "#1a1410",
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 1500,
+      "launchAutoHide": true,
+      "backgroundColor": "#1a1410",
+      "showSpinner": false
+    },
+    "StatusBar": {
+      "overlaysWebView": true,
+      "style": "DARK",
+      "backgroundColor": "#1a1410"
+    }
+  },
+  "android": {
+    "allowMixedContent": false
+  },
+  "ios": {
+    "contentInset": "never"
+  }
+}
